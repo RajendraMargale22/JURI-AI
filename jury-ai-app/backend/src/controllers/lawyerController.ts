@@ -58,9 +58,16 @@ export const getPublicLawyers = async (req: AuthRequest, res: Response) => {
     const skip = (page - 1) * limit;
 
     const query: any = { role: 'lawyer', isActive: true };
+    const andConditions: any[] = [];
 
     if (verifiedOnly) {
-      query.lawyerVerificationStatus = 'verified';
+      andConditions.push({
+        $or: [
+          { lawyerVerificationStatus: 'verified' },
+          { lawyerVerificationStatus: { $exists: false }, isEmailVerified: true },
+          { lawyerVerificationStatus: null, isEmailVerified: true }
+        ]
+      });
     }
 
     if (specialization) {
@@ -69,11 +76,17 @@ export const getPublicLawyers = async (req: AuthRequest, res: Response) => {
 
     if (search) {
       const safeSearch = escapeRegex(search);
-      query.$or = [
-        { name: { $regex: safeSearch, $options: 'i' } },
-        { city: { $regex: safeSearch, $options: 'i' } },
-        { specialization: { $elemMatch: { $regex: safeSearch, $options: 'i' } } }
-      ];
+      andConditions.push({
+        $or: [
+          { name: { $regex: safeSearch, $options: 'i' } },
+          { city: { $regex: safeSearch, $options: 'i' } },
+          { specialization: { $elemMatch: { $regex: safeSearch, $options: 'i' } } }
+        ]
+      });
+    }
+
+    if (andConditions.length > 0) {
+      query.$and = andConditions;
     }
 
     const [lawyers, total] = await Promise.all([
@@ -120,7 +133,11 @@ export const getFeaturedLawyers = async (req: AuthRequest, res: Response) => {
     const lawyers = await User.find({
       role: 'lawyer',
       isActive: true,
-      lawyerVerificationStatus: 'verified'
+      $or: [
+        { lawyerVerificationStatus: 'verified' },
+        { lawyerVerificationStatus: { $exists: false }, isEmailVerified: true },
+        { lawyerVerificationStatus: null, isEmailVerified: true }
+      ]
     })
       .select('-password')
       .sort({ experience: -1, createdAt: -1 })
