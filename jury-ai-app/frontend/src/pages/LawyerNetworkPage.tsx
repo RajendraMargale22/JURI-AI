@@ -191,6 +191,10 @@ const LawyerNetworkPage: React.FC = () => {
       list = list.filter((lawyer) => (lawyer.languages || []).includes(languageFilter));
     }
 
+    if (verifiedOnly) {
+      list = list.filter((lawyer) => lawyer.verified);
+    }
+
     switch (sortBy) {
       case 'experience':
         list.sort((a, b) => (b.experience || 0) - (a.experience || 0));

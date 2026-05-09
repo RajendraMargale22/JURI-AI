@@ -75,8 +75,14 @@ const AdminTemplates: React.FC = () => {
 
       if (response.ok) {
         const data = await response.json();
-        // Backend returns templates array directly
-        setTemplates(Array.isArray(data) ? data : []);
+        // Backend might return templates array directly, or a paginated object { templates: [...] }
+        if (Array.isArray(data)) {
+          setTemplates(data);
+        } else if (data && data.templates && Array.isArray(data.templates)) {
+          setTemplates(data.templates);
+        } else {
+          setTemplates([]);
+        }
       }
     } catch (error) {
       console.error('Error fetching templates:', error);

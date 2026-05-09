@@ -331,7 +331,7 @@ const ContractReviewPage: React.FC = () => {
             </div>
             <div style={{ flex: 1, minWidth: 220 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
-                <RiskBadge risk={result.risk_level} />
+                <RiskBadge risk={result.risk_score >= 70 ? 'high' : result.risk_score >= 40 ? 'medium' : 'low'} />
                 <span className="text-secondary small text-uppercase">Source: {result.source}</span>
               </div>
               <p className="mb-0 text-light" style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
