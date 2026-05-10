@@ -75,12 +75,21 @@ const AdminTemplates: React.FC = () => {
 
       if (response.ok) {
         const data = await response.json();
-        // Backend might return templates array directly, or a paginated object { templates: [...] }
+        // Handle various response formats:
+        // 1. Direct array: [...]
+        // 2. Paginated object: { templates: [...] }
+        // 3. Envelope-wrapped array: { success: true, data: [...] }
+        // 4. Envelope-wrapped object: { success: true, data: { templates: [...] } }
         if (Array.isArray(data)) {
           setTemplates(data);
+        } else if (data && Array.isArray(data.data)) {
+          setTemplates(data.data);
         } else if (data && data.templates && Array.isArray(data.templates)) {
           setTemplates(data.templates);
+        } else if (data && data.data && data.data.templates && Array.isArray(data.data.templates)) {
+          setTemplates(data.data.templates);
         } else {
+          console.warn('Unexpected template response format:', data);
           setTemplates([]);
         }
       }

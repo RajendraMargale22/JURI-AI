@@ -43,15 +43,17 @@ const AdminDashboardHome: React.FC = () => {
       });
 
       if (response.ok) {
-        const data = await response.json();
+        const responseData = await response.json();
+        // Handle responseEnvelope: data may be at top level (spread) or under .data
+        const stats = responseData.totalUsers !== undefined ? responseData : (responseData.data || responseData);
         setStats({
-          totalUsers: data.totalUsers || 0,
-          totalLawyers: data.totalLawyers || 0,
-          pendingVerifications: data.pendingVerifications || 0,
-          totalChats: data.totalChats || 0,
-          totalTemplates: data.totalTemplates || 0,
-          totalDocuments: data.totalDocuments || 0,
-          recentActivity: data.recentActivity || []
+          totalUsers: stats.totalUsers || 0,
+          totalLawyers: stats.totalLawyers || 0,
+          pendingVerifications: stats.pendingVerifications || 0,
+          totalChats: stats.totalChats || 0,
+          totalTemplates: stats.totalTemplates || 0,
+          totalDocuments: stats.totalDocuments || 0,
+          recentActivity: stats.recentActivity || []
         });
       }
     } catch (error) {

@@ -214,7 +214,7 @@ const LawyerNetworkPage: React.FC = () => {
     }
 
     return list;
-  }, [lawyers, cityFilter, languageFilter, sortBy]);
+  }, [lawyers, cityFilter, languageFilter, sortBy, verifiedOnly]);
 
   const toggleFavorite = (lawyerId: string) => {
     setFavorites((prev) => {
