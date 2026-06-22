@@ -102,7 +102,8 @@ const limiter = rateLimit({
 
 // Middleware
 app.use(helmet({
-  crossOriginResourcePolicy: { policy: "cross-origin" }
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+  crossOriginOpenerPolicy: false
 }));
 app.use(compression());
 app.use(limiter);

@@ -44,6 +44,12 @@ A comprehensive AI-powered legal assistance platform built with React, Node.js, 
 - System health checks
 - Performance metrics
 
+### 🚀 Deployment & Security
+- Production-ready Railway, Vercel & Koyeb deployment guides
+- Advanced CORS and Rate Limiting protection
+- Secret rotation protocols and pre-commit secret scanning
+- JWT-based authentication with comprehensive security checks
+
 ## 🏗️ Architecture
 
 ### System Components
@@ -216,13 +222,42 @@ MONGODB_URI=mongodb://localhost:27017/jury-ai
 
 ## 📚 Documentation
 
+We have meticulously documented every aspect of the platform. Here is the categorized documentation:
+
+### 🏗️ Architecture & System Design
 - [System Diagrams](./SYSTEM_DIAGRAMS.md) - UML, ERD, Architecture, DFD, Flowcharts
+- [MongoDB Architecture](./MONGODB_ARCHITECTURE.md)
+- [MongoDB Complete Setup](./MONGODB_COMPLETE_SETUP.md)
+- [PlantUML Diagrams](./PLANTUML_DIAGRAMS.md)
+- [Merged DFD Diagrams](./DFD_MERGED_COMPLETE.md)
+
+### 🚀 Setup & Deployment
+- [Quick Start Guide](./HOW_TO_START.md)
+- [Railway Deployment Guide](./RAILWAY_DEPLOYMENT.md)
+- [Free Hosting Options (Vercel/Koyeb)](./FREE_HOSTING_VERCEL_KOYEB.md)
+
+### 🔐 Authentication & Security
 - [Authentication Guide](./AUTHENTICATION_GUIDE.md)
-- [Template System](./TEMPLATE_SYSTEM_ARCHITECTURE.md)
-- [MongoDB Setup](./MONGODB_COMPLETE_SETUP.md)
-- [Quick Start](./HOW_TO_START.md)
-- [Performance Optimizations](./PERFORMANCE_OPTIMIZATIONS.md)
+- [Auth Implementation Summary](./AUTH_IMPLEMENTATION_SUMMARY.md)
+- [Auth UI Updates](./AUTH_UI_UPDATES.md)
+- [Quick Start Auth](./QUICK_START_AUTH.md)
 - [Secret Rotation Runbook](./SECRET_ROTATION_RUNBOOK.md)
+- [Security Rotation Checklist](./SECURITY_ROTATION_CHECKLIST.md)
+
+### 🧩 Features & Implementation
+- [Template System Architecture](./TEMPLATE_SYSTEM_ARCHITECTURE.md)
+- [Template Categories Setup](./TEMPLATE_CATEGORIES_SETUP.md)
+- [Template Upload Feature](./TEMPLATE_UPLOAD_FEATURE.md)
+- [File Upload Features](./FILE_UPLOAD_FEATURES.md)
+- [Performance Optimizations](./PERFORMANCE_OPTIMIZATIONS.md)
+- [UI Improvements](./UI_IMPROVEMENTS.md)
+- [CORS & Rate Limit Fixes](./CORS_RATE_LIMIT_ERROR_SOLUTION.md)
+
+### 🎓 Academic & Project Materials
+- [JURY-AI Project Book](./JURY_AI_Project_Book_Final.md)
+- [JURY-AI Research Paper](./JURI_AI_Research_Paper.md)
+- [Research Paper Issues & Fixes](./RESEARCH_PAPER_ISSUES_AND_FIXES.md)
+- [PPT Content (Japanese)](./JURY_AI_PPT_Content_Japanese.md)
 
 ## 🔗 API Endpoints
 
