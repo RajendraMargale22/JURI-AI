@@ -32,34 +32,26 @@ export const getDashboardStats = async (req: AuthRequest, res: Response) => {
       pendingVerifications,
       totalChats,
       totalTemplates,
-      totalDocuments
+      totalDocuments, recentUsers, recentDocuments, recentTemplates
     ] = await Promise.all([
       User.countDocuments({ role: 'user' }),
       User.countDocuments({ role: 'lawyer' }),
-      User.countDocuments({ role: 'lawyer', isEmailVerified: false }),
+      User.countDocuments({ lawyerVerificationStatus: 'pending' }),
       Chat.countDocuments(),
       Template.countDocuments(),
-      Document.countDocuments()
+      Document.countDocuments(),
+      User.find({}, 'createdAt').sort({ createdAt: -1 }).limit(3).lean(),
+      Document.find({}, 'createdAt').sort({ createdAt: -1 }).limit(3).lean(),
+      Template.find({}, 'createdAt').sort({ createdAt: -1 }).limit(3).lean()
     ]);
 
-    // Recent activities
     const recentActivity = [
-      {
-        type: 'User Registration',
-        description: 'New user registered',
-        timestamp: new Date(Date.now() - 2 * 60 * 1000).toISOString()
-      },
-      {
-        type: 'Document Upload',
-        description: 'Document analysis completed',
-        timestamp: new Date(Date.now() - 15 * 60 * 1000).toISOString()
-      },
-      {
-        type: 'Template Created',
-        description: 'New legal template added',
-        timestamp: new Date(Date.now() - 60 * 60 * 1000).toISOString()
-      }
-    ];
+      ...recentUsers.map(row => ({ type: 'User Registration', description: 'New user registered', timestamp: row.createdAt })),
+      ...recentDocuments.map(row => ({ type: 'Document Upload', description: 'Document uploaded', timestamp: row.createdAt })),
+      ...recentTemplates.map(row => ({ type: 'Template Created', description: 'New legal template added', timestamp: row.createdAt }))
+    ].filter(item => item.timestamp instanceof Date && Number.isFinite(item.timestamp.getTime()))
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+      .slice(0, 3);
 
     res.json({
       totalUsers,
@@ -72,7 +64,7 @@ export const getDashboardStats = async (req: AuthRequest, res: Response) => {
       recentActivity
     });
   } catch (error) {
-    console.error('Dashboard stats error:', error);
+    console.error('Dashboard stats error:');
     res.status(500).json({
       success: false,
       message: 'Failed to fetch dashboard statistics'
@@ -158,7 +150,7 @@ export const getUsers = async (req: AuthRequest, res: Response) => {
       total
     });
   } catch (error) {
-    console.error('Get users error:', error);
+    console.error('Get users error:');
     res.status(500).json({
       success: false,
       message: 'Failed to fetch users'
@@ -170,11 +162,37 @@ export const getUsers = async (req: AuthRequest, res: Response) => {
 export const updateUser = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const updates = req.body;
+    const { name, email, role, isActive } = req.body;
+    const existingUser = await User.findById(id).select('email role isActive accountStatus isEmailVerified');
+    if (!existingUser) return res.status(404).json({ message: 'User not found' });
+    const updatedEmail = typeof email === 'string' ? email.trim().toLowerCase() : undefined;
+    const emailChanged = updatedEmail !== undefined && updatedEmail !== existingUser.email;
+    const roleChanged = role !== undefined && role !== existingUser.role;
+    const statusChanged = typeof isActive === 'boolean' &&
+      (existingUser.isActive !== isActive || existingUser.accountStatus !== (isActive ? 'active' : 'inactive'));
+    if (req.user?._id.equals(existingUser._id) && (roleChanged || emailChanged || statusChanged)) {
+      return res.status(400).json({ message: 'You cannot change your own admin access' });
+    }
+    if (roleChanged && role === 'admin' && (emailChanged || !existingUser.isEmailVerified || !existingUser.isActive ||
+        existingUser.accountStatus !== 'active' || isActive === false)) {
+      return res.status(400).json({ message: 'Only active, email-verified users can become administrators' });
+    }
+    const updates = {
+      ...(name !== undefined ? { name } : {}),
+      ...(emailChanged ? { email: updatedEmail, isEmailVerified: false } : {}),
+      ...(roleChanged ? { role } : {}),
+      ...(statusChanged ? { isActive, accountStatus: isActive ? 'active' : 'inactive' } : {})
+    };
 
-    const user = await User.findByIdAndUpdate(
-      id,
-      updates,
+    const user = await User.findOneAndUpdate(
+      { _id: id, email: existingUser.email, role: existingUser.role, isActive: existingUser.isActive },
+      {
+        $set: updates,
+        ...(roleChanged || statusChanged || emailChanged ? { $inc: { sessionVersion: 1 } } : {}),
+        ...(emailChanged ? { $unset: {
+          firebaseUid: 1, verificationToken: 1, verificationExpires: 1, resetPasswordToken: 1, resetPasswordExpire: 1
+        } } : {})
+      },
       { new: true, runValidators: true }
     ).select('-password');
 
@@ -191,7 +209,7 @@ export const updateUser = async (req: AuthRequest, res: Response) => {
       data: user
     });
   } catch (error) {
-    console.error('Update user error:', error);
+    console.error('Update user error:');
     res.status(500).json({
       success: false,
       message: 'Failed to update user'
@@ -204,7 +222,7 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
 
-    if (req.user?.id?.toString() === id.toString()) {
+    if (req.user?._id.equals(String(id))) {
       return res.status(400).json({
         success: false,
         message: 'You cannot delete your own admin account'
@@ -226,7 +244,7 @@ export const deleteUser = async (req: AuthRequest, res: Response) => {
       message: 'User deleted successfully'
     });
   } catch (error) {
-    console.error('Delete user error:', error);
+    console.error('Delete user error:');
     res.status(500).json({
       success: false,
       message: 'Failed to delete user'
@@ -255,9 +273,15 @@ export const updateUserStatus = async (req: AuthRequest, res: Response) => {
       });
     }
 
-    user.accountStatus = status;
-    user.isActive = status === 'active';
-    await user.save();
+    if (req.user?._id.equals(user._id) && status !== 'active') {
+      return res.status(400).json({ message: 'You cannot suspend or deactivate your own admin account' });
+    }
+    if (user.accountStatus !== status || user.isActive !== (status === 'active')) {
+      user.accountStatus = status;
+      user.isActive = status === 'active';
+      user.$inc('sessionVersion', 1);
+      await user.save();
+    }
 
     res.json({
       success: true,
@@ -269,7 +293,7 @@ export const updateUserStatus = async (req: AuthRequest, res: Response) => {
       }
     });
   } catch (error) {
-    console.error('Update user status error:', error);
+    console.error('Update user status error:');
     res.status(500).json({
       success: false,
       message: 'Failed to update user status'
@@ -290,6 +314,10 @@ export const suspendUser = async (req: AuthRequest, res: Response) => {
       });
     }
 
+    if (req.user?._id.equals(user._id)) {
+      return res.status(400).json({ message: 'You cannot suspend your own admin account' });
+    }
+    user.$inc('sessionVersion', 1);
     user.isActive = !user.isActive;
     user.accountStatus = user.isActive ? 'active' : 'suspended';
     await user.save();
@@ -300,7 +328,7 @@ export const suspendUser = async (req: AuthRequest, res: Response) => {
       data: { isActive: user.isActive, status: user.accountStatus }
     });
   } catch (error) {
-    console.error('Suspend user error:', error);
+    console.error('Suspend user error:');
     res.status(500).json({
       success: false,
       message: 'Failed to update user status'
@@ -318,7 +346,7 @@ export const getLawyers = async (req: AuthRequest, res: Response) => {
 
     const skip = (page - 1) * limit;
 
-    const query: any = { role: 'lawyer' };
+    const query: any = { $or: [{ role: 'lawyer' }, { lawyerVerificationStatus: { $exists: true } }] };
     
     if (status && status !== 'all') {
       if (status === 'pending') {
@@ -332,10 +360,10 @@ export const getLawyers = async (req: AuthRequest, res: Response) => {
 
     if (search) {
       const safeSearch = escapeRegex(search);
-      query.$or = [
+      query.$and = [{ $or: [
         { name: { $regex: safeSearch, $options: 'i' } },
         { email: { $regex: safeSearch, $options: 'i' } }
-      ];
+      ] }];
     }
 
     const [lawyers, total] = await Promise.all([
@@ -357,8 +385,8 @@ export const getLawyers = async (req: AuthRequest, res: Response) => {
       experience: lawyer.experience || 0,
       licenseNumber: lawyer.barNumber || '',
       barAssociation: lawyer.city || '',
-      verificationStatus: lawyer.lawyerVerificationStatus || (lawyer.isEmailVerified ? 'verified' : 'pending'),
-      isVerified: (lawyer.lawyerVerificationStatus || (lawyer.isEmailVerified ? 'verified' : 'pending')) === 'verified',
+      verificationStatus: lawyer.lawyerVerificationStatus || 'pending',
+      isVerified: (lawyer.lawyerVerificationStatus || 'pending') === 'verified',
       isActive: lawyer.isActive,
       createdAt: lawyer.createdAt,
       verifiedAt: lawyer.verifiedAt,
@@ -373,7 +401,7 @@ export const getLawyers = async (req: AuthRequest, res: Response) => {
       total
     });
   } catch (error) {
-    console.error('Get lawyers error:', error);
+    console.error('Get lawyers error:');
     res.status(500).json({
       success: false,
       message: 'Failed to fetch lawyers'
@@ -397,24 +425,15 @@ export const verifyLawyer = async (req: AuthRequest, res: Response) => {
     }
 
     const lawyer = await User.findById(id);
-    if (!lawyer || lawyer.role !== 'lawyer') {
+    if (!lawyer || lawyer.role === 'admin' || (!lawyer.lawyerVerificationStatus && lawyer.role !== 'lawyer')) {
       return res.status(404).json({
         success: false,
         message: 'Lawyer not found'
       });
     }
 
-    if (requestedStatus === 'verified') {
-      lawyer.isEmailVerified = true;
-      lawyer.isVerified = true;
-      lawyer.isActive = true;
-    } else if (requestedStatus === 'rejected') {
-      lawyer.isActive = false;
-      lawyer.isEmailVerified = false;
-    } else if (requestedStatus === 'suspended') {
-      lawyer.isActive = false;
-    }
-
+    lawyer.role = requestedStatus === 'verified' ? 'lawyer' : 'user';
+    lawyer.isVerified = requestedStatus === 'verified';
     lawyer.lawyerVerificationStatus = requestedStatus;
 
     // Add verification notes
@@ -422,6 +441,7 @@ export const verifyLawyer = async (req: AuthRequest, res: Response) => {
     lawyer.verifiedAt = new Date();
     lawyer.verifiedBy = req.user?.id;
 
+    if (lawyer.isModified('role') || lawyer.isModified('lawyerVerificationStatus')) lawyer.$inc('sessionVersion', 1);
     await lawyer.save();
 
     res.json({
@@ -430,7 +450,7 @@ export const verifyLawyer = async (req: AuthRequest, res: Response) => {
       data: lawyer
     });
   } catch (error) {
-    console.error('Verify lawyer error:', error);
+    console.error('Verify lawyer error:');
     res.status(500).json({
       success: false,
       message: 'Failed to verify lawyer'
@@ -472,7 +492,7 @@ export const getChatSessions = async (req: AuthRequest, res: Response) => {
       }
     });
   } catch (error) {
-    console.error('Get chat sessions error:', error);
+    console.error('Get chat sessions error:');
     res.status(500).json({
       success: false,
       message: 'Failed to fetch chat sessions'
@@ -514,7 +534,7 @@ export const getDocuments = async (req: AuthRequest, res: Response) => {
       }
     });
   } catch (error) {
-    console.error('Get documents error:', error);
+    console.error('Get documents error:');
     res.status(500).json({
       success: false,
       message: 'Failed to fetch documents'
@@ -531,7 +551,7 @@ export const getTemplates = async (req: AuthRequest, res: Response) => {
 
     res.json(templates);
   } catch (error) {
-    console.error('Get templates error:', error);
+    console.error('Get templates error:');
     res.status(500).json({
       success: false,
       message: 'Failed to fetch templates'
@@ -562,7 +582,7 @@ export const createTemplate = async (req: AuthRequest, res: Response) => {
       data: template
     });
   } catch (error) {
-    console.error('Create template error:', error);
+    console.error('Create template error:');
     res.status(500).json({
       success: false,
       message: 'Failed to create template'
@@ -574,11 +594,10 @@ export const createTemplate = async (req: AuthRequest, res: Response) => {
 export const updateTemplate = async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
-    const updates = req.body;
-
+    const { title, description, category, content, fields } = req.body;
     const template = await Template.findByIdAndUpdate(
       id,
-      { ...updates, updatedAt: new Date() },
+      { $set: { title, description, category, content, fields } },
       { new: true, runValidators: true }
     ).populate('createdBy', 'name');
 
@@ -595,7 +614,7 @@ export const updateTemplate = async (req: AuthRequest, res: Response) => {
       data: template
     });
   } catch (error) {
-    console.error('Update template error:', error);
+    console.error('Update template error:');
     res.status(500).json({
       success: false,
       message: 'Failed to update template'
@@ -628,7 +647,7 @@ export const updateTemplateStatus = async (req: AuthRequest, res: Response) => {
       data: template
     });
   } catch (error) {
-    console.error('Update template status error:', error);
+    console.error('Update template status error:');
     res.status(500).json({
       success: false,
       message: 'Failed to update template status'
@@ -654,7 +673,7 @@ export const deleteTemplate = async (req: AuthRequest, res: Response) => {
       message: 'Template deleted successfully'
     });
   } catch (error) {
-    console.error('Delete template error:', error);
+    console.error('Delete template error:');
     res.status(500).json({
       success: false,
       message: 'Failed to delete template'
@@ -707,7 +726,7 @@ export const getAnalytics = async (req: AuthRequest, res: Response) => {
       data: analytics
     });
   } catch (error) {
-    console.error('Get analytics error:', error);
+    console.error('Get analytics error:');
     res.status(500).json({
       success: false,
       message: 'Failed to fetch analytics'
@@ -722,7 +741,7 @@ export const getSystemSettings = async (req: AuthRequest, res: Response) => {
 
     res.json(settings);
   } catch (error) {
-    console.error('Get system settings error:', error);
+    console.error('Get system settings error:');
     res.status(500).json({
       success: false,
       message: 'Failed to fetch system settings'
@@ -765,7 +784,7 @@ export const updateSystemSettings = async (req: AuthRequest, res: Response) => {
       data: mergedSettings
     });
   } catch (error) {
-    console.error('Update system settings error:', error);
+    console.error('Update system settings error:');
     res.status(500).json({
       success: false,
       message: 'Failed to update system settings'

@@ -1,3 +1,4 @@
+import { apiBaseUrl } from '../services/api';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { contractReviewService, ContractAnalyzeResponse, RiskLevel } from '../services/contractReviewService';
@@ -123,7 +124,7 @@ const ContractReviewPage: React.FC = () => {
   useEffect(() => {
     const fetchFeatureSettings = async () => {
       try {
-        const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/auth/settings`);
+        const response = await fetch(`${apiBaseUrl}/auth/settings`);
         if (!response.ok) return;
         const data = await response.json();
         const payload = data?.data || data;
@@ -332,7 +333,7 @@ const ContractReviewPage: React.FC = () => {
             <div style={{ flex: 1, minWidth: 220 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
                 <RiskBadge risk={result.risk_score >= 70 ? 'high' : result.risk_score >= 40 ? 'medium' : 'low'} />
-                <span className="text-secondary small text-uppercase">Source: {result.source}</span>
+                <span className="text-secondary small text-uppercase">{result.source === 'native' ? 'Rules-based analysis' : result.source === 'ml' ? 'Model and rules analysis' : 'Legacy analysis'}</span>
               </div>
               <p className="mb-0 text-light" style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
                 {result.risk_score >= 70
@@ -498,7 +499,7 @@ const ContractReviewPage: React.FC = () => {
                             <span className="badge" style={badgeStyle(row.ml_risk_level)}>{row.ml_risk_level}</span>
                           </td>
                           <td><span className="text-uppercase">{row.ml_source}</span></td>
-                          <td>{Math.round(row.ml_confidence * 100)}%</td>
+                          <td>{row.ml_source === 'ml' ? Math.round(row.ml_confidence * 100) + '%' : '—'}</td>
                           <td>
                             {row.indian_risks.length === 0 ? (
                               <span className="text-secondary">None</span>

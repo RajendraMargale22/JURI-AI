@@ -1,7 +1,5 @@
-const CONTRACT_REVIEW_API_URL =
-  process.env.REACT_APP_CONTRACT_REVIEW_API_URL || 'http://localhost:8001';
-const CONTRACT_REVIEW_API_KEY =
-  process.env.REACT_APP_CONTRACT_REVIEW_API_KEY || 'dev-local-key';
+import { api } from './api';
+import axios from 'axios';
 
 export type RiskLevel = 'low' | 'medium' | 'high';
 
@@ -29,7 +27,7 @@ export interface ContractAnalyzeResponse {
   medium_risk_clauses: number;
   low_risk_clauses: number;
   clause_results: ClauseResult[];
-  source: 'legacy' | 'native';
+  source: 'legacy' | 'native' | 'ml';
 }
 
 export const contractReviewService = {
@@ -43,20 +41,14 @@ export const contractReviewService = {
       formData.append('file', file);
     }
 
-    const response = await fetch(`${CONTRACT_REVIEW_API_URL}/contract-review/analyze`, {
-      method: 'POST',
-      headers: {
-        'X-API-Key': CONTRACT_REVIEW_API_KEY,
-      },
-      body: formData,
-    });
-
-    const payload = await response.json();
-
-    if (!response.ok) {
-      throw new Error(payload?.message || 'Contract analysis failed');
+    try {
+      const response = await api.post<ContractAnalyzeResponse>('/contract-review/analyze', formData);
+      return response.data;
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || 'Contract analysis failed');
+      }
+      throw error;
     }
-
-    return payload as ContractAnalyzeResponse;
   },
 };

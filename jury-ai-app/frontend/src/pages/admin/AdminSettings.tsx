@@ -1,3 +1,4 @@
+import { apiBaseUrl } from '../../services/api';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 
@@ -89,7 +90,7 @@ const AdminSettings: React.FC = () => {
   const fetchSettings = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/settings`, {
+      const response = await fetch(`${apiBaseUrl}/admin/settings`, {
         method: 'GET',
         credentials: 'include',
         headers: {
@@ -114,7 +115,7 @@ const AdminSettings: React.FC = () => {
     setSaving(true);
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/settings`, {
+      const response = await fetch(`${apiBaseUrl}/admin/settings`, {
         method: 'PUT',
         credentials: 'include',
         headers: {

@@ -7,7 +7,7 @@ REQUIRED_CLAUSES = {
         "parties to this agreement",
         "between",
     ],
-    "Payment Terms": ["payment", "invoice", "consideration"],
+    "Payment Terms": ["payment", "invoice", "consideration", "pay fees", "fees due", "fees payable"],
     "Termination": ["termination", "terminate", "expiry"],
     "Confidentiality": ["confidential", "non-disclosure", "nda"],
     "Liability": ["liability", "indemnity", "damages"],

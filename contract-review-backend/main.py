@@ -3,6 +3,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import Response
 from fastapi.middleware.cors import CORSMiddleware
 from middlewares.exception_handlers import catch_exception_middleware
+from middlewares.body_limit import RequestSizeLimit
 from middlewares.metrics import instrument_request_middleware
 from middlewares.request_context import attach_request_id_middleware
 from routes.contract_review import router as contract_review_router
@@ -90,3 +91,4 @@ async def startup_event():
 
 
 app.include_router(contract_review_router)
+app.add_middleware(RequestSizeLimit, max_bytes=11 * 1024 * 1024)

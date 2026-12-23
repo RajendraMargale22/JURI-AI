@@ -1,5 +1,7 @@
+import { apiBaseUrl } from '../services/api';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { useAuth } from '../contexts/AuthContext';
 
 interface Message {
@@ -38,49 +40,24 @@ const renderAiMessage = (content: string): React.ReactNode => {
 
 const ChatPage: React.FC = () => {
   const { user } = useAuth();
-  const canUploadKnowledgeBase = user?.role === 'admin' || user?.role === 'lawyer';
+  const canUploadKnowledgeBase = user?.canPublishLegalContent === true;
   const [message, setMessage] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [currentChat, setCurrentChat] = useState<ChatSession | null>(null);
+  const [currentChatId, setCurrentChatId] = useState<string | null>(null);
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [uploadingDB, setUploadingDB] = useState(false);
   const [chatEnabled, setChatEnabled] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dbFileInputRef = useRef<HTMLInputElement>(null);
-  const [chatHistory, setChatHistory] = useState<ChatSession[]>([
-    {
-      id: '1',
-      title: 'Understanding Patent Process',
-      messages: [
-        {
-          id: '1',
-          sender: 'user',
-          message: 'Can you explain the patent application process?',
-          timestamp: new Date()
-        },
-        {
-          id: '2',
-          sender: 'ai',
-          message: 'I\'d be happy to explain the patent application process. The process typically involves several key steps:\n\n1. **Patent Search**: First, conduct a thorough search to ensure your invention is novel and not already patented.\n\n2. **Prepare Application**: Draft a detailed patent application including claims, specifications, and drawings.\n\n3. **File Application**: Submit your application to the patent office with required fees.\n\n4. **Examination**: The patent office examines your application for patentability.\n\n5. **Response to Office Actions**: Address any concerns raised by the examiner.\n\n6. **Grant or Rejection**: If approved, your patent is granted; if not, you may appeal or modify.\n\nThe entire process typically takes 1-3 years and can cost $5,000-$15,000 including attorney fees. Would you like me to elaborate on any specific step?',
-          timestamp: new Date()
-        }
-      ],
-      createdAt: new Date()
-    }
-  ]);
+  const [chatHistory, setChatHistory] = useState<ChatSession[]>([]);
+  const currentChat = chatHistory.find(chat => chat.id === currentChatId);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (chatHistory.length > 0 && !currentChat) {
-      setCurrentChat(chatHistory[0]);
-    }
-  }, [chatHistory, currentChat]);
 
   useEffect(() => {
     const fetchSettings = async () => {
       try {
-        const apiUrl = process.env.REACT_APP_API_URL || '';
+        const apiUrl = apiBaseUrl;
         const response = await fetch(`${apiUrl}/auth/settings`);
         if (!response.ok) return;
         const data = await response.json();
@@ -102,145 +79,68 @@ const ChatPage: React.FC = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  // Clean up AI response text
-  const cleanAIResponse = (text: string): string => {
-    if (!text || typeof text !== 'string') return text || '';
-    
-    // Check if the text looks like a Python dict string representation we got from the backend
-    if (text.startsWith("{'response':") || text.includes("'response':")) {
-      // Very basic dict string parser for the specific format we see
-      try {
-        const match = text.match(/['"]response['"]\s*:\s*['"]([\s\S]*?)['"]\s*,\s*['"]sources['"]/);
-        if (match && match[1]) {
-          text = match[1];
-        }
-      } catch (e) {
-        // ignore
-      }
-    }
-    
-    // Clean up escape sequences
-    return text
-      .replace(/\\n/g, '\n')
-      .replace(/\\\\n/g, '\n')
-      .replace(/\\'/g, "'")
-      .replace(/\\"/g, '"')
-      .trim();
-  };
-
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!chatEnabled) return;
-    if (!message.trim() && !attachedFile) return;
-
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      sender: 'user',
-      message: attachedFile 
-        ? `${message.trim() || 'Uploaded file'} [📎 ${attachedFile.name}]`
-        : message.trim(),
-      timestamp: new Date()
-    };
-
-    // Add user message to current chat
-    if (currentChat) {
-      const updatedChat = {
-        ...currentChat,
-        messages: [...currentChat.messages, userMessage]
-      };
-      setCurrentChat(updatedChat);
-      updateChatInHistory(updatedChat);
-    } else {
-      // Create new chat
-      const newChat: ChatSession = {
-        id: Date.now().toString(),
-        title: message.substring(0, 50) + (message.length > 50 ? '...' : ''),
-        messages: [userMessage],
-        createdAt: new Date()
-      };
-      setCurrentChat(newChat);
-      setChatHistory([newChat, ...chatHistory]);
+    if (!chatEnabled || isTyping || (!message.trim() && !attachedFile)) return;
+    const token = localStorage.getItem('token');
+    if (!token) {
+      toast.error('Sign in to send a message.');
+      return;
     }
 
+    const question = message.trim() || 'What should I review in this document?';
+    const chatId = currentChat?.id ?? crypto.randomUUID();
+    const userMessage: Message = {
+      id: crypto.randomUUID(), sender: 'user', timestamp: new Date(),
+      message: attachedFile ? question + ' [📎 ' + attachedFile.name + ']' : question
+    };
+    setChatHistory(history => currentChat
+      ? history.map(chat => chat.id === chatId ? { ...chat, messages: [...chat.messages, userMessage] } : chat)
+      : [{ id: chatId, title: question.slice(0, 50), messages: [userMessage], createdAt: new Date() }, ...history]);
+    setCurrentChatId(chatId);
     setMessage('');
     setAttachedFile(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
+    if (fileInputRef.current) fileInputRef.current.value = '';
     setIsTyping(true);
 
     try {
-      // Send question to FastAPI backend
       const formData = new FormData();
-      formData.append('question', userMessage.message);
-      
-      // Add file if attached
-      if (attachedFile) {
-        formData.append('file', attachedFile);
-      }
-      
-      const response = await fetch(`${CHATBOT_API_URL}/ask/`, {
-        method: 'POST',
-        body: formData,
+      formData.append('question', question);
+      if (attachedFile) formData.append('file', attachedFile);
+      const response = await fetch(CHATBOT_API_URL + '/ask/', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: formData,
+        signal: AbortSignal.timeout(120_000)
       });
-
-      if (!response.ok) {
-        throw new Error('Network response was not ok');
-      }
-
       const data = await response.json();
-      
-      // Clean the AI response
-      const rawAnswer = data.answer || data.response || 'No answer returned.';
-      const cleanedAnswer = cleanAIResponse(rawAnswer);
-      
-      const aiMessage: Message = {
-        id: Date.now().toString(),
-        sender: 'ai',
-        message: cleanedAnswer,
-        timestamp: new Date(),
-      };
-
-      if (currentChat) {
-        setCurrentChat(prev => {
-          if (!prev) return prev;
-          const updated = {
-            ...prev,
-            messages: [...prev.messages, aiMessage],
-          };
-          setChatHistory(hist =>
-            hist.map(chat => chat.id === updated.id ? updated : chat)
-          );
-          return updated;
-        });
-      }
+      if (!response.ok) throw new Error(data.message || data.detail || 'Chat is unavailable.');
+      const citations = Array.isArray(data.sources)
+        ? data.sources.map((source: { id: number; source: string }) => '[' + source.id + '] ' + source.source)
+        : [];
+      const answer = citations.length ? [data.answer, 'Sources', ...citations].join('\n\n') : data.answer;
+      const reply: Message = { id: crypto.randomUUID(), sender: 'ai', message: answer, timestamp: new Date() };
+      setChatHistory(history => history.map(chat =>
+        chat.id === chatId ? { ...chat, messages: [...chat.messages, reply] } : chat
+      ));
     } catch (error) {
-      console.error('Error fetching AI response:', error);
-      // Optionally, add an error message to the chat
+      toast.error(error instanceof Error ? error.message : 'Chat is unavailable.');
     } finally {
       setIsTyping(false);
     }
   };
 
-  const updateChatInHistory = (updatedChat: ChatSession) => {
-    setChatHistory(prev => 
-      prev.map(chat => chat.id === updatedChat.id ? updatedChat : chat)
-    );
-  };
-
   const newChat = () => {
-    setCurrentChat(null);
+    setCurrentChatId(null);
   };
 
   const loadChat = (chat: ChatSession) => {
-    setCurrentChat(chat);
+    setCurrentChatId(chat.id);
     setSidebarOpen(false);
   };
 
   const deleteChat = (chatId: string) => {
     setChatHistory(prev => prev.filter(chat => chat.id !== chatId));
     if (currentChat?.id === chatId) {
-      setCurrentChat(null);
+      setCurrentChatId(null);
     }
   };
 
@@ -381,7 +281,7 @@ const ChatPage: React.FC = () => {
                   type="file"
                   ref={dbFileInputRef}
                   onChange={handleDatabaseUpload}
-                  accept=".pdf,.doc,.docx,.txt"
+                  accept=".pdf,.docx,.txt,.md"
                   multiple
                   style={{ display: 'none' }}
                 />
@@ -582,7 +482,7 @@ const ChatPage: React.FC = () => {
                   type="file"
                   ref={fileInputRef}
                   onChange={handleFileAttach}
-                  accept=".pdf,.doc,.docx,.txt"
+                  accept=".pdf,.docx,.txt,.md"
                   style={{ display: 'none' }}
                 />
                 <button

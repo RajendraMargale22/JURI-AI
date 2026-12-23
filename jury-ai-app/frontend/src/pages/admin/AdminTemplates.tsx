@@ -1,3 +1,4 @@
+import { apiBaseUrl } from '../../services/api';
 import React, { useState, useEffect } from 'react';
 
 interface Template {
@@ -64,7 +65,7 @@ const AdminTemplates: React.FC = () => {
   const fetchTemplates = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/templates`, {
+      const response = await fetch(`${apiBaseUrl}/admin/templates`, {
         method: 'GET',
         credentials: 'include',
         headers: {
@@ -104,7 +105,7 @@ const AdminTemplates: React.FC = () => {
   const handleStatusToggle = async (templateId: string, isActive: boolean) => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/templates/${templateId}/status`, {
+      const response = await fetch(`${apiBaseUrl}/admin/templates/${templateId}/status`, {
         method: 'PUT',
         credentials: 'include',
         headers: {
@@ -126,7 +127,7 @@ const AdminTemplates: React.FC = () => {
     if (window.confirm('Are you sure you want to delete this template? This action cannot be undone.')) {
       try {
         const token = localStorage.getItem('token');
-        const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/templates/${templateId}`, {
+        const response = await fetch(`${apiBaseUrl}/admin/templates/${templateId}`, {
           method: 'DELETE',
           credentials: 'include',
           headers: {
@@ -148,7 +149,7 @@ const AdminTemplates: React.FC = () => {
   const handleCreateTemplate = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/templates`, {
+      const response = await fetch(`${apiBaseUrl}/admin/templates`, {
         method: 'POST',
         credentials: 'include',
         headers: {

@@ -1,0 +1,11 @@
+
+.env
+.env.*
+.venv/
+venv/
+.git/
+**/__pycache__/
+.pytest_cache/
+uploaded_contracts/
+data/
+tests/

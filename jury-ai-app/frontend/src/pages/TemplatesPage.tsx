@@ -1,3 +1,4 @@
+import { apiBaseUrl } from '../services/api';
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
@@ -72,7 +73,7 @@ const TemplatesPage: React.FC = () => {
 
   const fetchFeatureSettings = async () => {
     try {
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/auth/settings`);
+      const response = await fetch(`${apiBaseUrl}/auth/settings`);
       if (!response.ok) return;
       const data = await response.json();
       const payload = data?.data || data;

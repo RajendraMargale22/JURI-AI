@@ -1,13 +1,13 @@
+import { api } from '../services/api';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import axios from 'axios';
 import { toast } from 'react-toastify';
 import './AuthPage.css';
 
 const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const token = useMemo(() => (searchParams.get('token') || '').trim(), [searchParams]);
+  const token = useMemo(() => (window.location.hash.slice(1) || searchParams.get('token') || '').trim(), [searchParams]);
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -33,7 +33,7 @@ const ResetPasswordPage: React.FC = () => {
 
     setIsLoading(true);
     try {
-      const response = await axios.post('/auth/reset-password', { token, password });
+      const response = await api.post('/auth/reset-password', { token, password });
       const data = response.data as any;
       toast.success(data?.message || 'Password reset successful');
       setTimeout(() => navigate('/login', { replace: true }), 1200);

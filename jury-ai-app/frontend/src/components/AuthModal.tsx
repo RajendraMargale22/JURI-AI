@@ -1,8 +1,8 @@
+import { api } from '../services/api';
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import axios from 'axios';
-import { signInWithPopup } from 'firebase/auth';
+import { signInWithPopup } from '@firebase/auth';
 import { useAuth } from '../contexts/AuthContext';
 import { firebaseAuth, firebaseEnabled, googleProvider } from '../config/firebase';
 import './AuthModal.css';
@@ -55,7 +55,6 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
     email: '',
     password: '',
     confirmPassword: '',
-    role: 'user',
     agreeToTerms: false,
   });
 
@@ -96,17 +95,22 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
   const fetchAuthSettings = async () => {
     try {
       setSettingsLoading(true);
-      const response = await axios.get('/auth/settings');
+      const response = await api.get('/auth/settings');
       const payload = (response.data?.data || response.data) as Partial<AuthPolicySettings>;
       setAuthSettings((prev) => ({ ...prev, ...payload }));
     } catch (error) {
-      console.error('Failed to fetch auth settings:', error);
     } finally {
       setSettingsLoading(false);
     }
   };
 
   const completeAuthentication = (data: any, successMessage: string) => {
+    if (typeof data?.token !== 'string' || !data.token || !data.user?.id ||
+        !['user', 'lawyer', 'admin'].includes(data.user.role)) {
+      isAuthenticatingRef.current = false;
+      toast.error('Invalid sign-in response. Please check the API configuration.');
+      return;
+    }
     localStorage.setItem('token', data.token);
     updateUser(data.user);
 
@@ -144,49 +148,53 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
   // Close if user becomes authenticated (e.g., from session restore or another tab)
   // Guard with isAuthenticatingRef to prevent racing with completeAuthentication
   useEffect(() => {
-    if (isAuthenticated && user && !isAuthenticatingRef.current) {
+    if (isOpen && !isClosing && isAuthenticated && user && !isAuthenticatingRef.current) {
       handleClose();
     }
-  }, [isAuthenticated, user]);
+  }, [isOpen, isClosing, isAuthenticated, user]);
 
   const handleClose = () => {
+    isAuthenticatingRef.current = false;
     setIsClosing(true);
     setTimeout(() => {
       onClose();
       setIsClosing(false);
       // Reset forms
       setLoginData({ email: '', password: '' });
-      setRegisterData({ name: '', email: '', password: '', confirmPassword: '', role: 'user', agreeToTerms: false });
+      setRegisterData({ name: '', email: '', password: '', confirmPassword: '', agreeToTerms: false });
       setPendingTwoFactor(false);
       setTwoFactorToken('');
       setTwoFactorCode('');
     }, 300);
   };
 
+  const handleAuthResponse = (data: any, message: string) => {
+    if (!data?.success) {
+      isAuthenticatingRef.current = false;
+      toast.error(data?.message || 'Invalid sign-in response. Please check the API configuration.');
+    } else if (data.verificationRequired) {
+      toast.info(data.message || 'Check your email for a verification link.');
+      handleClose();
+    } else if (data.requiresTwoFactor && data.twoFactorToken) {
+      setMode('login');
+      setPendingTwoFactor(true);
+      setTwoFactorToken(data.twoFactorToken);
+      toast.info('Check your email for the login code');
+    } else {
+      completeAuthentication(data, message);
+    }
+  };
+
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
+    if (pendingTwoFactor) return verifyTwoFactorCode();
     setIsLoading(true);
     isAuthenticatingRef.current = true;
     try {
-      const response = await axios.post('/auth/login', loginData);
-      const data = response.data as any;
-      if (data.success) {
-        if (data.requiresTwoFactor && data.twoFactorToken) {
-          setMode('login');
-          setPendingTwoFactor(true);
-          setTwoFactorToken(data.twoFactorToken);
-          if (data.twoFactorCode) {
-            toast.info(`2FA code (dev): ${data.twoFactorCode}`);
-          } else {
-            toast.info('Enter your 2FA code to continue');
-          }
-          return;
-        }
-
-        completeAuthentication(data, 'Login successful! Welcome back.');
-      }
+      const response = await api.post('/auth/login', loginData);
+      handleAuthResponse(response.data, 'Login successful! Welcome back.');
     } catch (error: any) {
-      console.error('Login error:', error);
       isAuthenticatingRef.current = false;
       if (error.code === 'ERR_NETWORK' || error.message?.includes('Network Error')) {
         toast.error('Server is not reachable. Please make sure the backend is running on port 5000.');
@@ -229,18 +237,13 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
     setIsLoading(true);
     isAuthenticatingRef.current = true;
     try {
-      const response = await axios.post('/auth/register', {
+      const response = await api.post('/auth/register', {
         name: registerData.name,
         email: registerData.email,
         password: registerData.password,
-        role: registerData.role,
       });
-      const data = response.data as any;
-      if (data.success) {
-        completeAuthentication(data, 'Account created! Welcome to Jury AI.');
-      }
+      handleAuthResponse(response.data, 'Account created! Welcome to Jury AI.');
     } catch (error: any) {
-      console.error('Registration error:', error);
       isAuthenticatingRef.current = false;
       if (error.code === 'ERR_NETWORK' || error.message?.includes('Network Error')) {
         toast.error('Server is not reachable. Please make sure the backend is running on port 5000.');
@@ -270,29 +273,12 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
       const result = await signInWithPopup(firebaseAuth, googleProvider);
       const idToken = await result.user.getIdToken();
 
-      const response = await axios.post('/auth/google', {
-        idToken,
-        role: mode === 'register' ? registerData.role : undefined
+      const response = await api.post('/auth/google', {
+        idToken
       });
 
-      const data = response.data as any;
-      if (data.success) {
-        if (data.requiresTwoFactor && data.twoFactorToken) {
-          setMode('login');
-          setPendingTwoFactor(true);
-          setTwoFactorToken(data.twoFactorToken);
-          if (data.twoFactorCode) {
-            toast.info(`2FA code (dev): ${data.twoFactorCode}`);
-          } else {
-            toast.info('Enter your 2FA code to continue');
-          }
-          return;
-        }
-
-        completeAuthentication(data, 'Google authentication successful');
-      }
+      handleAuthResponse(response.data, 'Google authentication successful');
     } catch (error: any) {
-      console.error('Google auth error:', error);
       isAuthenticatingRef.current = false;
       const message = getGoogleErrorMessage(error);
       toast.error(message);
@@ -302,12 +288,6 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
   };
 
   const handleGoogleButtonClick = async () => {
-    console.info('[AuthModal] Google button clicked', {
-      settingsLoading,
-      socialLoginEnabled: authSettings.socialLoginEnabled,
-      firebaseEnabled,
-    });
-
     if (settingsLoading) {
       toast.info('Loading authentication settings. Please try again in a moment.');
       return;
@@ -331,18 +311,11 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
 
     setIsLoading(true);
     try {
-      const response = await axios.post('/auth/verify-2fa', {
+      const response = await api.post('/auth/verify-2fa', {
         twoFactorToken,
         code: twoFactorCode,
       });
-      const data = response.data as any;
-
-      if (data.success) {
-        setPendingTwoFactor(false);
-        setTwoFactorCode('');
-        setTwoFactorToken('');
-        completeAuthentication(data, 'Two-factor verification successful');
-      }
+      handleAuthResponse(response.data, 'Two-factor verification successful');
     } catch (error: any) {
       const message = error.response?.data?.message || 'Two-factor verification failed';
       toast.error(message);
@@ -425,7 +398,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
                   value={loginData.email}
                   onChange={(e) => setLoginData({ ...loginData, email: e.target.value })}
                   required
-                  disabled={isLoading}
+                  disabled={isLoading || pendingTwoFactor}
                   autoComplete="email"
                 />
               </div>
@@ -441,7 +414,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
                   onChange={(e) => setLoginData({ ...loginData, password: e.target.value })}
                   required
                   minLength={6}
-                  disabled={isLoading}
+                  disabled={isLoading || pendingTwoFactor}
                   autoComplete="current-password"
                 />
               </div>
@@ -463,7 +436,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
                     />
                   </div>
 
-                  <button type="button" className="auth-submit-btn" disabled={isLoading} onClick={verifyTwoFactorCode}>
+                  <button type="submit" className="auth-submit-btn" disabled={isLoading}>
                     {isLoading ? (
                       <>
                         <span className="spinner-border spinner-border-sm me-2" />
@@ -572,20 +545,6 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
                 />
               </div>
 
-              <div className="auth-input-group">
-                <div className="auth-input-icon">
-                  <i className="fas fa-user-tag"></i>
-                </div>
-                <select
-                  value={registerData.role}
-                  onChange={(e) => setRegisterData({ ...registerData, role: e.target.value })}
-                  required
-                  disabled={isLoading}
-                >
-                  <option value="user">User – Get Legal Help</option>
-                  <option value="lawyer">Lawyer – Provide Legal Services</option>
-                </select>
-              </div>
 
               <div className="auth-input-row">
                 <div className="auth-input-group">

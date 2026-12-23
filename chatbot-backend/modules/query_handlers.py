@@ -2,7 +2,6 @@ from logger import logger
 
 def query_chain(chain, user_input: str):
     try:
-        logger.debug(f"Running chain for input: {user_input}")
         result = chain.invoke({"input": user_input})
         response = {
             "response": result.get("answer", ""),
@@ -12,8 +11,7 @@ def query_chain(chain, user_input: str):
                 if hasattr(doc, "metadata")
             ]
         }
-        logger.debug(f"Chain response: {response}")
         return response
-    except Exception as e:
-        logger.exception("Error in query chain")
+    except Exception:
+        logger.warning("Error in query chain")
         raise

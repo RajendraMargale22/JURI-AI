@@ -7,20 +7,52 @@ interface EmailOptions {
   data: any;
 }
 
-// Create transporter
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'smtp.gmail.com',
-  port: parseInt(process.env.SMTP_PORT || '587'),
-  secure: false,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS
-  }
-});
+const createTransporter = () => {
+  const host = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
+  const port = Number(process.env.SMTP_PORT || 587);
+  const user = process.env.SMTP_USER?.trim();
+  const password = process.env.SMTP_PASS;
+  if (!user || !password) throw new Error('Missing SMTP configuration');
+  return nodemailer.createTransport({
+    host, port,
+    secure: port === 465,
+    requireTLS: port !== 465,
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
+    auth: { user, pass: host === 'smtp.gmail.com' ? password.replace(/\s/g, '') : password }
+  });
+};
+
+function logMailFailure(error: unknown) {
+  const { code, responseCode } = error as { code?: string; responseCode?: number };
+  // SMTP response text can include private addresses and server details.
+  console.error('Email service failed', code || 'configuration', responseCode || '');
+}
+
+// Share a short-lived readiness check across reset requests, including unknown addresses.
+let check: Promise<boolean> | undefined;
+let checkUntil = 0;
+export const verifyEmailConfig = (): Promise<boolean> => {
+  if (check && Date.now() < checkUntil) return check;
+  checkUntil = Date.now() + 30_000;
+  check = (async () => {
+    try {
+      await createTransporter().verify();
+      return true;
+    } catch (error) {
+      logMailFailure(error);
+      return false;
+    }
+  })();
+  return check;
+};
 
 // Email templates
 const getEmailTemplate = (template: string, data: any): string => {
   switch (template) {
+    case 'login-code':
+      return '<p>Your Jury AI login code is <strong>' + data.code + '</strong>. It expires in 10 minutes.</p>';
     case 'verification':
       return `
         <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9f9f9;">
@@ -178,28 +210,17 @@ export const sendEmail = async (options: EmailOptions): Promise<void> => {
     const html = getEmailTemplate(options.template, options.data);
     
     const mailOptions = {
-      from: `"Jury AI" <${process.env.SMTP_USER}>`,
+      from: { name: 'Jury AI', address: process.env.SMTP_USER?.trim() || '' },
       to: options.to,
       subject: options.subject,
       html
     };
 
-    const info = await transporter.sendMail(mailOptions);
-    console.log('✅ Email sent successfully:', info.messageId);
+    const info = await createTransporter().sendMail(mailOptions);
+    if (!info.accepted.length) throw new Error('No recipient accepted');
   } catch (error) {
-    console.error('❌ Email sending failed:', error);
+    check = undefined;
+    logMailFailure(error);
     throw error;
-  }
-};
-
-// Verify transporter configuration
-export const verifyEmailConfig = async (): Promise<boolean> => {
-  try {
-    await transporter.verify();
-    console.log('✅ Email service is ready');
-    return true;
-  } catch (error) {
-    console.error('❌ Email service configuration error:', error);
-    return false;
   }
 };

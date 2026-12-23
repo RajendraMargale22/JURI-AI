@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile, Request
 from fastapi.responses import JSONResponse
 from models.schemas import AnalyzeContractResponse
 from pydantic import ValidationError
-from services.document_parser import save_upload_file, extract_contract_text
+from services.document_parser import MAX_TEXT_CHARS, extract_upload_text
 from services.review_engine import analyze_contract_native
 from services.clause_extraction import split_into_clauses
 from services.indian_rules_enhanced import (
@@ -14,7 +14,7 @@ from services.ml_classifier import (
     classify_clauses_optional,
     classify_clauses_ml_only,
 )
-from middlewares.security import enforce_rate_limit
+from middlewares.security import enforce_rate_limit, limit_concurrency
 from services import runtime_state
 from logger import logger
 from typing import Optional, Any
@@ -176,7 +176,7 @@ def _merge_risk_levels(ml_level: str, indian_risks: list[str], ml_source: str) -
         return "high"
     if any("medium risk" in note.lower() for note in indian_risks):
         return "medium" if ml_level == "low" else ml_level
-    if ml_level == "medium":
+    if ml_level == "medium" and ml_source == "heuristic":
         return "low"
     return ml_level
 
@@ -278,7 +278,11 @@ def _run_current_architecture(extracted_text: str, request_id: Optional[str]) ->
     extra_suggestions = []
     for row in clause_results:
         extra_suggestions.extend(row["indian_risks"])
-    native_result["suggestions"] = list(dict.fromkeys(native_result["suggestions"] + extra_suggestions))[:20]
+    if any(row["final_risk_level"] == "high" for row in clause_results):
+        extra_suggestions.insert(
+            0, "Consistency check: the structural summary was supplemented with high-risk clause findings."
+        )
+    native_result["suggestions"] = list(dict.fromkeys(extra_suggestions + native_result["suggestions"]))[:20]
 
     summary_text = _build_summary(
         clauses_analyzed=len(clauses),
@@ -365,7 +369,11 @@ def _run_ml_primary(extracted_text: str, request_id: Optional[str]) -> Optional[
     extra_suggestions = []
     for row in clause_results:
         extra_suggestions.extend(row["indian_risks"])
-    native_result["suggestions"] = list(dict.fromkeys(native_result["suggestions"] + extra_suggestions))[:20]
+    if any(row["final_risk_level"] == "high" for row in clause_results):
+        extra_suggestions.insert(
+            0, "Consistency check: the structural summary was supplemented with high-risk clause findings."
+        )
+    native_result["suggestions"] = list(dict.fromkeys(extra_suggestions + native_result["suggestions"]))[:20]
 
     summary_text = _build_summary(
         clauses_analyzed=len(clauses),
@@ -399,11 +407,12 @@ def _run_ml_primary(extracted_text: str, request_id: Optional[str]) -> Optional[
 
 
 @router.post("/analyze", response_model=AnalyzeContractResponse)
-async def analyze_contract(
+def analyze_contract(
     request: Request,
     contract_text: Optional[str] = Form(default=None),
     file: Optional[UploadFile] = File(default=None),
     _rate_limit_guard: None = Depends(enforce_rate_limit),
+    _concurrency_guard: None = Depends(limit_concurrency),
 ):
     request_id = getattr(request.state, "request_id", None)
     if not contract_text and not file:
@@ -421,7 +430,7 @@ async def analyze_contract(
 
     if file is not None:
         try:
-            file_path = save_upload_file(file)
+            file_text = extract_upload_text(file)
         except ValueError as error:
             return JSONResponse(
                 status_code=400,
@@ -432,8 +441,12 @@ async def analyze_contract(
                     "requestId": request_id,
                 },
             )
-        file_text = extract_contract_text(file_path)
         extracted_text = f"{extracted_text}\n{file_text}".strip()
+
+    if len(extracted_text) > MAX_TEXT_CHARS:
+        return JSONResponse(status_code=413, content={
+            "success": False, "message": "Contract exceeds analysis length limit", "requestId": request_id
+        })
 
     if not extracted_text.strip():
         return JSONResponse(

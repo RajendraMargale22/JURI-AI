@@ -156,8 +156,13 @@ def _load_transformers_stack_local(model_path: str):
         AutoTokenizer = getattr(transformers, "AutoTokenizer")
         AutoModelForSequenceClassification = getattr(transformers, "AutoModelForSequenceClassification")
 
-        tokenizer = AutoTokenizer.from_pretrained(model_path)
-        model = AutoModelForSequenceClassification.from_pretrained(model_path)
+        tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
+        model, loading_info = AutoModelForSequenceClassification.from_pretrained(
+            model_path, local_files_only=True, use_safetensors=True, output_loading_info=True
+        )
+        labels = {value.strip().lower() for value in model.config.id2label.values()}
+        if labels != {"low", "medium", "high"} or loading_info["missing_keys"] or loading_info["mismatched_keys"]:
+            raise ValueError("Checkpoint must contain a trained low/medium/high classification head")
         model.eval()
         logger.info(f"Loaded local transformer classifier from: {model_path}")
         return tokenizer, model, torch
@@ -168,24 +173,10 @@ def _load_transformers_stack_local(model_path: str):
 
 @lru_cache(maxsize=1)
 def _load_transformers_stack():
-    model_name = os.getenv("CONTRACT_REVIEW_MODEL_NAME", "nlpaueb/legal-bert-base-uncased")
-    model_path = os.getenv("CONTRACT_REVIEW_MODEL_PATH", "").strip() or model_name
-
-    try:
-        transformers = importlib.import_module("transformers")
-        torch = importlib.import_module("torch")
-
-        AutoTokenizer = getattr(transformers, "AutoTokenizer")
-        AutoModelForSequenceClassification = getattr(transformers, "AutoModelForSequenceClassification")
-
-        tokenizer = AutoTokenizer.from_pretrained(model_path)
-        model = AutoModelForSequenceClassification.from_pretrained(model_path)
-        model.eval()
-        logger.info(f"Loaded optional ML classifier from: {model_path}")
-        return tokenizer, model, torch
-    except Exception as error:  # pylint: disable=broad-except
-        logger.info(f"Optional ML classifier unavailable, using heuristic mode: {error}")
+    model_type, model_path = _detect_trained_model_path()
+    if model_type != "transformers" or model_path is None:
         return None
+    return _load_transformers_stack_local(model_path)
 
 
 def _load_ml_stack_trained():

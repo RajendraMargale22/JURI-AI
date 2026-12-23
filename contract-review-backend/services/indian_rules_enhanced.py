@@ -1481,7 +1481,7 @@ def compute_final_risk_score(
 
     if missing_clauses >= 4:
         verdict = "high"
-    elif high >= 9 or score >= 56:
+    elif high >= 8 or score >= 65:
         verdict = "high"
     elif total <= 10 and high >= 3:
         verdict = "high"

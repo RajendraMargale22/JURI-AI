@@ -2,6 +2,9 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import User from '../models/User';
 import mongoose from 'mongoose';
+import { createHash } from 'node:crypto';
+import RevokedSession from '../models/RevokedSession';
+import { getMergedSystemSettings } from '../utils/systemSettings';
 
 interface AuthRequest extends Request {
   user?: any;
@@ -15,42 +18,65 @@ const getJwtSecret = (): string => {
   return secret;
 };
 
+export const readSessionToken = (req: Request): string | undefined =>
+  req.header('Authorization')?.match(/^Bearer (\S+)$/i)?.[1] || req.cookies?.token;
+
+export const sessionKey = (token: string) => createHash('sha256').update(token).digest('hex');
+
 const isDev = process.env.NODE_ENV !== 'production';
 
 export const auth = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
-    const token = req.header('Authorization')?.replace('Bearer ', '') || req.cookies.token;
+    const token = readSessionToken(req);
 
     if (!token) {
       if (isDev) console.log('Auth middleware - No token found');
       return res.status(401).json({ message: 'No token, authorization denied' });
     }
     
-    // Bypass verify in mock mode if token is our explicit mock token
-    if (mongoose.connection.readyState !== 1 && token === 'mock-jwt-token') {
-       req.user = { _id: 'demo-admin-id', id: 'demo-admin-id', role: 'admin', isActive: true, email: 'aditya@example.com' };
-       return next();
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ message: 'Authentication is temporarily unavailable' });
     }
 
-    const decoded = jwt.verify(token, getJwtSecret()) as any;
-    const user = await User.findById(decoded.userId).select('-password');
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] }) as jwt.JwtPayload;
+    if (!mongoose.isValidObjectId(decoded.userId) || typeof decoded.iat !== 'number' || typeof decoded.exp !== 'number') {
+      return res.status(401).json({ message: 'Token is not valid' });
+    }
+    const [user, revoked, settings] = await Promise.all([
+      User.findById(decoded.userId).select('-password +sessionVersion'),
+      RevokedSession.exists({ _id: sessionKey(token) }),
+      getMergedSystemSettings()
+    ]);
+    if (revoked || (settings.twoFactorEnabled === true && decoded.mfa !== true)) {
+      return res.status(401).json({ message: 'Session expired. Please sign in again.' });
+    }
 
     if (!user) {
       if (isDev) console.log('Auth middleware - User not found for token');
       return res.status(401).json({ message: 'Token is not valid' });
     }
 
-    if (!user.isActive) {
+    if (!user.isActive || user.accountStatus === 'suspended' || user.accountStatus === 'inactive') {
       if (isDev) console.log('Auth middleware - User account is deactivated');
       return res.status(401).json({ message: 'Account is deactivated' });
     }
 
-    if (isDev) console.log('Auth middleware - User authenticated:', user.email, 'Role:', user.role);
+    if ((decoded.version ?? 0) !== (user.sessionVersion ?? 0)) {
+      return res.status(401).json({ message: 'Session expired' });
+    }
+    if (Date.now() >= (decoded.iat + Number(settings.sessionTimeout) * 3600) * 1000) {
+      return res.status(401).json({ message: 'Session expired' });
+    }
+    if (settings.emailVerificationRequired === true && !user.isEmailVerified) {
+      return res.status(403).json({ message: 'Verify your email before continuing' });
+    }
     req.user = user;
     next();
   } catch (error) {
-    console.error('Auth middleware error:', error);
-    res.status(401).json({ message: 'Token is not valid' });
+    if (error instanceof jwt.JsonWebTokenError) {
+      return res.status(401).json({ message: 'Token is not valid' });
+    }
+    return res.status(503).json({ message: 'Authentication is temporarily unavailable' });
   }
 };
 
@@ -71,7 +97,7 @@ export const adminAuth = async (req: AuthRequest, res: Response, next: NextFunct
 export const lawyerAuth = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     await auth(req, res, () => {
-      if (req.user && (req.user.role === 'lawyer' || req.user.role === 'admin')) {
+      if (req.user && canPublishLegalContent(req.user)) {
         next();
       } else {
         res.status(403).json({ message: 'Lawyer access required' });
@@ -81,3 +107,6 @@ export const lawyerAuth = async (req: AuthRequest, res: Response, next: NextFunc
     res.status(401).json({ message: 'Authentication failed' });
   }
 };
+
+export const canPublishLegalContent = (user: { role: string; lawyerVerificationStatus?: string }) =>
+  user.role === 'admin' || (user.role === 'lawyer' && user.lawyerVerificationStatus === 'verified');

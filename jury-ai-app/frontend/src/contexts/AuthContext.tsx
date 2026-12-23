@@ -1,5 +1,5 @@
+import { api } from '../services/api';
 import React, { createContext, useContext, useReducer, useEffect } from 'react';
-import axios from 'axios';
 
 interface User {
   id: string;
@@ -7,6 +7,7 @@ interface User {
   email: string;
   role: 'user' | 'lawyer' | 'admin';
   avatar?: string;
+  canPublishLegalContent?: boolean;
   isEmailVerified: boolean;
 }
 
@@ -19,26 +20,11 @@ interface AuthState {
 interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string, role?: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   updateUser: (userData: Partial<User>) => void;
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
-
-const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000/api';
-
-// Configure axios defaults
-axios.defaults.baseURL = API_URL;
-axios.defaults.withCredentials = true;
-
-// Add token to requests if it exists
-axios.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
-  if (token && config.headers) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
 
 type ApiResponse = { success: boolean; user?: any; message?: string };
 
@@ -85,39 +71,37 @@ const initialState: AuthState = {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, dispatch] = useReducer(authReducer, initialState);
 
-  // Check if user is authenticated on app load
   useEffect(() => {
-    checkAuth();
+    const token = localStorage.getItem('token');
+    if (!token) {
+      dispatch({ type: 'SET_LOADING', payload: false });
+      return;
+    }
+
+    const controller = new AbortController();
+    const current = () => !controller.signal.aborted && localStorage.getItem('token') === token;
+    api.get<ApiResponse>('/auth/profile', { signal: controller.signal, timeout: 15000 })
+      .then(({ data }) => {
+        if (current() && data.success && data.user?.id) {
+          dispatch({ type: 'SET_USER', payload: data.user });
+        }
+      })
+      .catch(error => {
+        if (current() && [401, 403].includes(error.response?.status)) {
+          localStorage.removeItem('token');
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) dispatch({ type: 'SET_LOADING', payload: false });
+      });
+    return () => controller.abort();
   }, []);
 
-  const checkAuth = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        dispatch({ type: 'SET_LOADING', payload: false });
-        return;
-      }
-
-      const response = await axios.get('/auth/profile');
-      const data = response.data as ApiResponse;
-      if (data.success && data.user) {
-        dispatch({ type: 'SET_USER', payload: data.user });
-      } else {
-        localStorage.removeItem('token');
-        dispatch({ type: 'SET_LOADING', payload: false });
-      }
-    } catch (error) {
-      console.error('Auth check error:', error);
-      localStorage.removeItem('token');
-      dispatch({ type: 'SET_LOADING', payload: false });
-    }
-  };
-
   const login = async (email: string, password: string) => {
-    const response = await axios.post('/auth/login', { email, password });
+    const response = await api.post('/auth/login', { email, password });
     const data = response.data as any;
     
-    if (data.success) {
+    if (data.success && data.token && data.user) {
       localStorage.setItem('token', data.token);
       dispatch({ type: 'SET_USER', payload: data.user });
     } else {
@@ -126,10 +110,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const register = async (name: string, email: string, password: string, role: string = 'user') => {
-    const response = await axios.post('/auth/register', { name, email, password, role });
+    const response = await api.post('/auth/register', { name, email, password, role });
     const data = response.data as any;
     
-    if (data.success) {
+    if (data.success && data.token && data.user) {
       localStorage.setItem('token', data.token);
       dispatch({ type: 'SET_USER', payload: data.user });
     } else {
@@ -139,9 +123,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const logout = async () => {
     try {
-      await axios.post('/auth/logout');
-    } catch (error) {
-      console.error('Logout error:', error);
+      await api.post('/auth/logout', undefined, { timeout: 10000 });
     } finally {
       localStorage.removeItem('token');
       localStorage.removeItem('user');

@@ -1,48 +1,36 @@
-import express, { Response } from 'express';
-import Chat from '../models/Chat';
-import { getAIResponse } from '../utils/aiService';
-import { getMergedSystemSettings } from '../utils/systemSettings';
+import { Router, Response } from 'express';
+import { randomUUID } from 'node:crypto';
+import { auth } from '../middleware/auth';
+import { AuthRequest } from '../types/interfaces';
+import { chatbotRequest } from '../utils/aiService';
 
-const router = express.Router();
+const router = Router();
+router.use(auth);
 
-router.use(async (req, res, next) => {
+const authorization = (req: AuthRequest) =>
+  req.header('Authorization') || ('Bearer ' + req.cookies.token);
+
+router.get('/history', async (req: AuthRequest, res: Response) => {
   try {
-    const settings = await getMergedSystemSettings();
-    if (settings.chatEnabled === false) {
-      return res.status(403).json({ message: 'Chat feature is currently disabled by admin settings' });
-    }
-    return next();
-  } catch (error) {
-    console.error('Chat settings check failed:', error);
-    return res.status(500).json({ message: 'Unable to validate chat availability' });
+    const result = await chatbotRequest('/history/' + encodeURIComponent(req.user._id.toString()), authorization(req));
+    return res.status(result.status).json(result.body);
+  } catch {
+    return res.status(502).json({ message: 'Chat history is temporarily unavailable' });
   }
 });
 
-// Get chat history (no auth, returns empty for demo)
-router.get('/history', async (req, res: Response) => {
-  res.json([]);
-});
-
-// Create new chat (no auth, demo AI response)
-router.post('/', async (req, res: Response) => {
+router.post('/', async (req: AuthRequest, res: Response) => {
+  const question = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+  if (question.length < 3 || question.length > 2000) return res.status(400).json({ message: 'Invalid question length' });
   try {
-    const { message } = req.body;
-    if (!message) {
-      return res.status(400).json({ message: 'Message is required' });
-    }
-    // Call AI service for demo
-    const aiReply = await getAIResponse(message);
-    res.json({
-      aiMessage: {
-        _id: 'demo-ai-id',
-        sender: 'ai',
-        message: aiReply,
-        timestamp: new Date().toISOString(),
-      }
+    const result = await chatbotRequest('/ask/', authorization(req), question);
+    if (result.status !== 200) return res.status(result.status).json(result.body);
+    return res.json({
+      aiMessage: { _id: randomUUID(), sender: 'ai', message: result.body.answer, timestamp: new Date() },
+      sources: result.body.sources
     });
-  } catch (error) {
-    console.error('Error in chat:', error);
-    res.status(500).json({ message: 'Server error' });
+  } catch {
+    return res.status(502).json({ message: 'Chat is temporarily unavailable' });
   }
 });
 

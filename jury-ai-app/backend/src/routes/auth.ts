@@ -10,6 +10,7 @@ import {
 	getPublicAuthSettings,
 	forgotPassword,
 	resetPassword,
+	verifyEmail,
 } from '../controllers/authController';
 import { auth } from '../middleware/auth';
 
@@ -22,6 +23,7 @@ router.post('/google', googleAuth);
 router.post('/verify-2fa', verifyTwoFactor);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
+router.post('/verify-email', verifyEmail);
 router.get('/settings', getPublicAuthSettings);
 router.post('/logout', logout);
 

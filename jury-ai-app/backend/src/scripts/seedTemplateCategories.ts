@@ -6,7 +6,6 @@
  */
 
 import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
 import Template from '../models/Template';
 import User from '../models/User';
 import { TEMPLATE_CATEGORIES, getCategoryDescription } from '../config/templateCategories';
@@ -555,27 +554,8 @@ async function seedTemplates() {
     console.log('✅ Connected to MongoDB');
 
     // Find an admin or lawyer user to assign as creator
-    let creator = await User.findOne({ role: { $in: ['admin', 'lawyer'] } });
-    
-    if (!creator) {
-      console.log('⚠️  No admin or lawyer user found. Creating default admin...');
-      const adminPassword = process.env.ADMIN_PASSWORD;
-      if (!adminPassword || adminPassword.length < 8) {
-        throw new Error('ADMIN_PASSWORD must be set and at least 8 characters long to seed a default admin');
-      }
-      const hashedPassword = await bcrypt.hash(adminPassword, 12);
-
-      creator = await User.create({
-        name: 'System Admin',
-        email: 'admin@juryai.com',
-        password: hashedPassword,
-        role: 'admin',
-        isVerified: true,
-        isEmailVerified: true,
-        isActive: true
-      });
-      console.log('✅ Created default admin user');
-    }
+    const creator = await User.findOne({ role: 'admin', isActive: true });
+    if (!creator) throw new Error('Create an administrator before seeding templates');
 
     console.log(`\n📋 Creating sample templates for ${TEMPLATE_CATEGORIES.length} categories...\n`);
 

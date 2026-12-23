@@ -4,7 +4,6 @@ import helmet from 'helmet';
 import morgan from 'morgan';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
-import csrf from 'csurf';
 import rateLimit from 'express-rate-limit';
 import dotenv from 'dotenv';
 
@@ -20,6 +19,7 @@ import { attachRequestContext } from './middleware/requestContext';
 import { responseEnvelope } from './middleware/responseEnvelope';
 
 dotenv.config();
+if (process.env.NODE_ENV === 'production') throw new Error('Mock server is available only for development');
 
 const app = express();
 const allowedOrigins = [
@@ -96,32 +96,6 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
-const csrfProtection = csrf({
-  cookie: {
-    key: '_csrf',
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: false
-  },
-  ignoreMethods: ['GET', 'HEAD', 'OPTIONS']
-});
-if (process.env.NODE_ENV === 'production') {
-  app.use((req, res, next) => {
-    if (req.path.startsWith('/api/auth')) {
-      return next();
-    }
-    return csrfProtection(req, res, next);
-  });
-
-  app.get('/api/csrf-token', (req, res) => {
-    res.json({ csrfToken: req.csrfToken() });
-  });
-} else {
-  app.get('/api/csrf-token', (_req, res) => {
-    res.json({ csrfToken: 'dev-csrf-disabled' });
-  });
-}
-
 // Static files
 app.use('/uploads', express.static('uploads'));
 
@@ -152,7 +126,7 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
+app.listen(Number(PORT), '127.0.0.1', () => {
   console.log(`🚀 Server running on port ${PORT}`);
   console.log(`📱 Environment: ${process.env.NODE_ENV || 'development'}`);
   console.log(`🗄️  Using mock database for demonstration`);

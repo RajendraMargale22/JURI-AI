@@ -1,138 +1,149 @@
-"""
-Async background processing for document uploads
-Processes files in background without blocking the API response
-"""
+
+"""Durable MongoDB queue for public knowledge-base indexing."""
+
 import asyncio
-from concurrent.futures import ThreadPoolExecutor
-from typing import List
-from fastapi import UploadFile
-from logger import logger
-from pathlib import Path
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
 import os
+from uuid import uuid4
 
-# Thread pool for background processing
-executor = ThreadPoolExecutor(max_workers=2)
+from bson.binary import Binary
+from pymongo import ASCENDING, ReturnDocument
+from pymongo.errors import DuplicateKeyError
 
-# Track processing status
-processing_status = {}
+from config.mongodb import get_db
+from logger import logger
+from modules.document_text import extract_document_text
+
+KNOWLEDGE_NAMESPACE = os.getenv("KNOWLEDGE_NAMESPACE", "public-kb-v2")
+MAX_ATTEMPTS = 3
+LEASE = timedelta(minutes=10)
+MAX_PENDING_PER_USER = 20
 
 
-async def process_document_async(file_path: str, file_id: str):
-    """
-    Process a single document in the background
-    """
+def _jobs():
+    db = get_db()
+    if db is None:
+        raise RuntimeError("Document storage is unavailable")
+    return db["knowledge_ingestion_jobs"]
+
+
+def queue_document(user_id: str, suffix: str, content: bytes) -> str:
+    from hashlib import sha256
+
+    jobs = _jobs()
+    file_id = sha256(user_id.encode() + suffix.encode() + content).hexdigest()
+    if jobs.find_one({"_id": file_id, "status": {"$ne": "failed"}}, {"_id": 1}):
+        return file_id
+    outstanding = jobs.count_documents({"userId": user_id, "status": {"$in": ["queued", "processing"]}},
+                                       limit=MAX_PENDING_PER_USER)
+    if outstanding >= MAX_PENDING_PER_USER:
+        raise ValueError("Upload queue is full for this account")
+    now = datetime.now(timezone.utc)
     try:
-        processing_status[file_id] = {"status": "processing", "progress": 0}
-        
-        # Import heavy libraries only when needed
-        from langchain_community.document_loaders import PyPDFLoader
-        from langchain_text_splitters import RecursiveCharacterTextSplitter
-        from pinecone import Pinecone
-        from itertools import islice
-        from modules.model_cache import get_cached_embedding_model
-        
-        logger.info(f"Background processing started: {file_path}")
-        
-        # Initialize (cached after first use)
-        embed_model = get_cached_embedding_model()
-        pc = Pinecone(api_key=os.environ.get("PINECONE_API_KEY"))
-        if "PINECONE_INDEX_NAME" not in os.environ:
-            raise ValueError("PINECONE_INDEX_NAME is not set")
-        index_name = os.environ["PINECONE_INDEX_NAME"]
-        index = pc.Index(index_name)
-        
-        processing_status[file_id]["progress"] = 20
-        
-        # Load PDF
-        loader = PyPDFLoader(file_path)
-        documents = await asyncio.get_event_loop().run_in_executor(
-            executor, loader.load
-        )
-        
-        processing_status[file_id]["progress"] = 40
-        
-        # Split text
-        splitter = RecursiveCharacterTextSplitter(chunk_size=800, chunk_overlap=100)
-        chunks = splitter.split_documents(documents)
-        
-        texts = [chunk.page_content for chunk in chunks]
-        metadata = [{"text": chunk.page_content, **chunk.metadata} for chunk in chunks]
-        ids = [f"{Path(file_path).stem}-{i}" for i in range(len(chunks))]
-        
-        processing_status[file_id]["progress"] = 60
-        processing_status[file_id]["chunks"] = len(chunks)
-        
-        # Embeddings (run in thread pool)
-        embeddings = await asyncio.get_event_loop().run_in_executor(
-            executor, embed_model.embed_documents, texts
-        )
-        
-        processing_status[file_id]["progress"] = 80
-        
-        # Batch upsert
-        batch_size = 100
-        
-        def batch_iterable(iterable, batch_size):
-            it = iter(iterable)
-            while batch := list(islice(it, batch_size)):
-                yield batch
-        
-        for batch in batch_iterable(zip(ids, embeddings, metadata), batch_size):
-            await asyncio.get_event_loop().run_in_executor(
-                executor, index.upsert, batch
-            )
-        
-        processing_status[file_id] = {
-            "status": "completed",
-            "progress": 100,
-            "chunks": len(chunks)
-        }
-        
-        logger.info(f"✅ Background processing complete: {file_path}")
-        
-    except Exception as e:
-        logger.error(f"❌ Background processing error: {e}")
-        processing_status[file_id] = {
-            "status": "failed",
-            "error": str(e)
-        }
+        jobs.update_one({"_id": file_id, "status": "failed"}, {
+            "$setOnInsert": {"userId": user_id, "createdAt": now},
+            "$set": {"suffix": suffix, "content": Binary(content), "status": "queued",
+                     "attempts": 0, "retryAt": now},
+            "$unset": {"leaseUntil": 1, "leaseId": 1, "finishedAt": 1}
+        }, upsert=True)
+    except DuplicateKeyError:
+        pass
+    return file_id
 
 
-async def queue_documents_for_processing(files: List[UploadFile], upload_dir: str = "./uploaded_docs"):
-    """
-    Save files and queue them for background processing
-    Returns immediately with file IDs
-    """
-    os.makedirs(upload_dir, exist_ok=True)
-    
-    file_records = []
-    
-    for file in files:
-        # Generate unique file ID
-        file_id = f"{int(asyncio.get_event_loop().time() * 1000)}_{file.filename}"
-        save_path = Path(upload_dir) / file_id
-        
-        # Save file quickly
-        with open(save_path, "wb") as f:
-            content = await file.read()
-            f.write(content)
-        
-        # Queue for background processing
-        asyncio.create_task(process_document_async(str(save_path), file_id))
-        
-        file_records.append({
-            "file_id": file_id,
-            "filename": file.filename,
-            "status": "queued",
-            "size": len(content)
+def get_processing_status(file_id: str, user_id: str):
+    return _jobs().find_one(
+        {"_id": file_id, "userId": user_id}, {"_id": 0, "status": 1, "chunks": 1}
+    )
+
+
+def published_document_ids(document_ids: list[str]) -> set[str]:
+    if not document_ids:
+        return set()
+    return {row["_id"] for row in _jobs().find(
+        {"_id": {"$in": document_ids}, "status": "completed"}, {"_id": 1}
+    )}
+
+
+def _index_job(job) -> int:
+    from langchain_text_splitters import RecursiveCharacterTextSplitter
+    from modules.model_cache import get_cached_embedding_model, get_cached_pinecone_index
+
+    text = extract_document_text(job["suffix"], job["content"])
+    chunks = RecursiveCharacterTextSplitter(chunk_size=800, chunk_overlap=100).split_text(text)
+    embeddings = get_cached_embedding_model()
+    index = get_cached_pinecone_index()
+    for offset in range(0, len(chunks), 32):
+        batch = chunks[offset:offset + 32]
+        vectors = embeddings.embed_documents(batch)
+        if len(vectors) != len(batch):
+            raise RuntimeError("Embedding count mismatch")
+        index.upsert(vectors=[
+            (f"{job['_id']}-{number}", vector, {"text": chunk, "document_id": job["_id"], "chunk": number + 1})
+            for number, (chunk, vector) in enumerate(zip(batch, vectors), offset)
+        ], namespace=KNOWLEDGE_NAMESPACE)
+        result = _jobs().update_one(
+            {"_id": job["_id"], "leaseId": job["leaseId"]},
+            {"$set": {"leaseUntil": datetime.now(timezone.utc) + LEASE}}
+        )
+        if result.matched_count != 1:
+            raise RuntimeError("Knowledge-base job lease expired")
+    return len(chunks)
+
+
+def _process_next_job() -> bool:
+    jobs = _jobs()
+    now = datetime.now(timezone.utc)
+    jobs.update_many({"status": "processing", "leaseUntil": {"$lte": now}, "attempts": {"$gte": MAX_ATTEMPTS}}, {
+        "$set": {"status": "failed", "finishedAt": now}, "$unset": {"content": 1, "leaseId": 1, "leaseUntil": 1}
+    })
+    job = jobs.find_one_and_update({
+        "attempts": {"$lt": MAX_ATTEMPTS},
+        "$or": [{"status": "queued", "retryAt": {"$lte": now}},
+                {"status": "processing", "leaseUntil": {"$lte": now}}]
+    }, {"$set": {"status": "processing", "leaseUntil": now + LEASE, "leaseId": uuid4().hex},
+        "$inc": {"attempts": 1}}, sort=[("createdAt", ASCENDING)], return_document=ReturnDocument.AFTER)
+    if job is None:
+        return False
+
+    claim = {"_id": job["_id"], "leaseId": job["leaseId"]}
+    try:
+        chunks = _index_job(job)
+        jobs.update_one(claim, {
+            "$set": {"status": "completed", "finishedAt": datetime.now(timezone.utc), "chunks": chunks},
+            "$unset": {"content": 1, "leaseId": 1, "leaseUntil": 1}
         })
-        
-        # Initialize status
-        processing_status[file_id] = {"status": "queued", "progress": 0}
-    
-    return file_records
+    except Exception as error:
+        logger.warning("Knowledge-base job failed ({})", type(error).__name__)
+        failed = job["attempts"] >= MAX_ATTEMPTS or isinstance(error, ValueError)
+        update = {"$set": {"status": "failed" if failed else "queued"},
+                  "$unset": {"leaseId": 1, "leaseUntil": 1}}
+        if failed:
+            update["$set"]["finishedAt"] = datetime.now(timezone.utc)
+            update["$unset"]["content"] = 1
+        else:
+            update["$set"]["retryAt"] = datetime.now(timezone.utc) + timedelta(seconds=30 * job["attempts"])
+        jobs.update_one(claim, update)
+    return True
 
 
-def get_processing_status(file_id: str):
-    """Get current processing status of a file"""
-    return processing_status.get(file_id, {"status": "not_found"})
+@lru_cache(maxsize=1)
+def prepare_knowledge_storage() -> None:
+    db = get_db()
+    if db is None:
+        raise RuntimeError("Knowledge-base storage is unavailable")
+    db.chatbot_quota.create_index("expiresAt", expireAfterSeconds=0)
+    db.knowledge_ingestion_jobs.create_index([("status", 1), ("createdAt", 1)])
+    db.legal_queries.create_index([("userId", 1), ("identityVerified", 1), ("timestamp", -1)])
+
+
+async def process_knowledge_queue() -> None:
+    while True:
+        try:
+            await asyncio.to_thread(prepare_knowledge_storage)
+            if await asyncio.to_thread(_process_next_job):
+                continue
+        except Exception as error:
+            logger.warning("Knowledge-base worker unavailable ({})", type(error).__name__)
+        await asyncio.sleep(5)

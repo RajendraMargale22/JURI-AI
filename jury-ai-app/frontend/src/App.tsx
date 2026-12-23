@@ -14,6 +14,7 @@ import TemplatesPage from './pages/TemplatesPage';
 import LawyerNetworkPage from './pages/LawyerNetworkPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
+import VerifyEmailPage from './pages/VerifyEmailPage';
 import { AuthProvider } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import AuthModal from './components/AuthModal';
@@ -37,7 +38,7 @@ function App() {
 
   return (
     <AuthProvider>
-      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <Router>
         <div className="App">
           <Routes>
             <Route path="/" element={<HomePage openAuthModal={openAuthModal} />} />
@@ -46,6 +47,7 @@ function App() {
             <Route path="/register" element={<HomePage openAuthModal={openAuthModal} autoOpenAuth="register" />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route
               path="/chat"
               element={

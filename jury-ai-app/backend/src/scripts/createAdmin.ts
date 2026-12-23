@@ -1,5 +1,4 @@
-import mongoose from 'mongoose';
-import bcrypt from 'bcryptjs';
+import connectDB from '../config/database';
 import User from '../models/User';
 import dotenv from 'dotenv';
 
@@ -7,32 +6,31 @@ dotenv.config();
 
 const createAdminUser = async () => {
   try {
-    // Connect to MongoDB
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/jury-ai');
+    const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    if (!adminEmail) throw new Error('Configure ADMIN_EMAIL');
+    await connectDB();
     
     console.log('📝 Creating initial admin user...');
     
     // Check if admin already exists
-    const existingAdmin = await User.findOne({ email: process.env.ADMIN_EMAIL });
+    const existingAdmin = await User.findOne({ email: adminEmail });
     
     if (existingAdmin) {
-      console.log('✅ Admin user already exists');
+      if (existingAdmin.role !== 'admin') throw new Error('The specified email belongs to a non-administrator account');
+      console.log('Administrator account already exists');
       process.exit(0);
     }
     
     const adminPassword = process.env.ADMIN_PASSWORD;
-    if (!adminPassword || adminPassword.length < 8) {
-      throw new Error('ADMIN_PASSWORD must be set and at least 8 characters long');
+    if (!adminPassword || adminPassword.length < 12 || Buffer.byteLength(adminPassword, 'utf8') > 72) {
+      throw new Error('Configure a strong ADMIN_PASSWORD between 12 characters and 72 UTF-8 bytes');
     }
 
-    // Hash configured password
-    const hashedPassword = await bcrypt.hash(adminPassword, 12);
-    
     // Create admin user
     const adminUser = new User({
       name: 'System Administrator',
-      email: process.env.ADMIN_EMAIL || 'admin@juryai.com',
-      password: hashedPassword,
+      email: adminEmail,
+      password: adminPassword,
       role: 'admin',
       isEmailVerified: true,
       isActive: true
@@ -41,9 +39,6 @@ const createAdminUser = async () => {
     await adminUser.save();
     
     console.log('✅ Admin user created successfully!');
-    console.log(`📧 Email: ${adminUser.email}`);
-    console.log('🔑 Password: [from ADMIN_PASSWORD environment variable]');
-    
     process.exit(0);
   } catch (error) {
     console.error('❌ Error creating admin user:', error);

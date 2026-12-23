@@ -1,24 +1,36 @@
 import os
 import time
 from collections import defaultdict, deque
-from threading import Lock
+from threading import BoundedSemaphore, Lock
 from typing import Optional
 
 from fastapi import Depends, Header, HTTPException, Request
 
 
 def _load_api_keys() -> set[str]:
-    raw = os.getenv("CONTRACT_REVIEW_API_KEYS", "dev-local-key,wnrgargg7ag9e9geergerig8ugy74th384t7w8efbw8f7e4t")
+    raw = os.getenv("CONTRACT_REVIEW_API_KEYS", "")
     return {item.strip() for item in raw.split(",") if item.strip()}
 
 
 _ALLOWED_API_KEYS = _load_api_keys()
+if os.getenv("APP_ENV") == "production" and not _ALLOWED_API_KEYS:
+    raise RuntimeError("CONTRACT_REVIEW_API_KEYS must be configured")
 _RATE_LIMIT_WINDOW_SEC = int(os.getenv("RATE_LIMIT_WINDOW_SECONDS", "60"))
 _RATE_LIMIT_MAX_REQUESTS = int(os.getenv("RATE_LIMIT_MAX_REQUESTS", "60"))
 
 # key: <api_key>:<ip> -> timestamps
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 _RATE_LOCK = Lock()
+_ANALYSIS_SLOTS = BoundedSemaphore(2)
+
+
+def limit_concurrency():
+    if not _ANALYSIS_SLOTS.acquire(blocking=False):
+        raise HTTPException(503, "Contract review is busy")
+    try:
+        yield
+    finally:
+        _ANALYSIS_SLOTS.release()
 
 
 def verify_api_key(x_api_key: Optional[str] = Header(default=None, alias="X-API-Key")) -> str:
@@ -33,8 +45,14 @@ def enforce_rate_limit(request: Request, api_key: str = Depends(verify_api_key))
     bucket_key = f"{api_key}:{client_ip}"
 
     with _RATE_LOCK:
-        bucket = _RATE_BUCKETS[bucket_key]
         cutoff = now - _RATE_LIMIT_WINDOW_SEC
+        if len(_RATE_BUCKETS) >= 1024:
+            for key, entries in list(_RATE_BUCKETS.items()):
+                if not entries or entries[-1] < cutoff:
+                    del _RATE_BUCKETS[key]
+            if bucket_key not in _RATE_BUCKETS and len(_RATE_BUCKETS) >= 1024:
+                raise HTTPException(429, "Rate limit exceeded")
+        bucket = _RATE_BUCKETS[bucket_key]
 
         while bucket and bucket[0] < cutoff:
             bucket.popleft()

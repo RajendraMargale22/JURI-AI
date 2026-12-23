@@ -154,7 +154,7 @@ def evaluate(dataset_path: str, api_key: str) -> Dict[str, Any]:
 def main_cli() -> None:
     parser = argparse.ArgumentParser(description="Evaluate contract review quality on labeled dataset")
     parser.add_argument("--dataset", required=True, help="Path to evaluation dataset JSON")
-    parser.add_argument("--api-key", default=os.getenv("API_KEY", "dev-local-key"), help="API key header value")
+    parser.add_argument("--api-key", default=os.getenv("CONTRACT_REVIEW_API_KEY"), required=not os.getenv("CONTRACT_REVIEW_API_KEY"), help="API key header value")
     parser.add_argument("--out", default="", help="Optional output file for JSON report")
     args = parser.parse_args()
 

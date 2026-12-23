@@ -1,3 +1,4 @@
+import { api } from '../../services/api';
 import React, { useState, useEffect } from 'react';
 import { Routes, Route, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -42,16 +43,7 @@ const AdminDashboard: React.FC = () => {
   useEffect(() => {
     const fetchNotifications = async () => {
       try {
-        const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/dashboard`, {
-          method: 'GET',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        });
-
-        if (!response.ok) return;
-        const payload = await response.json();
+        const { data: payload } = await api.get('/admin/dashboard');
         const activities = payload?.data?.recentActivity || payload?.recentActivity || [];
         setRecentActivity(activities);
 
@@ -60,7 +52,7 @@ const AdminDashboard: React.FC = () => {
         const unread = activities.filter((item: { timestamp: string }) => Date.parse(item.timestamp) > lastSeenTs).length;
         setUnreadCount(unread);
       } catch (error) {
-        console.error('Failed to fetch admin notifications:', error);
+        console.error('Failed to fetch admin notifications');
       }
     };
 

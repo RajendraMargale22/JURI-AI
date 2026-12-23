@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from middlewares.exception_handlers import catch_exception_middleware
+from middlewares.body_limit import RequestSizeLimit
 from middlewares.request_context import attach_request_id_middleware
 from routes.upload_pdfs import router as upload_router
 from routes.ask_questions import router as ask_router
@@ -29,6 +30,9 @@ app.add_middleware(
 )
 
 import asyncio
+from config.mongodb import get_db
+from modules.async_processor import process_knowledge_queue
+from utils.response_envelope import error_response
 
 # Startup event to preload models
 @app.on_event("startup")
@@ -49,6 +53,15 @@ async def startup_event():
     # Run in background executor so FastAPI can start and answer health checks immediately
     loop = asyncio.get_event_loop()
     loop.run_in_executor(None, load_models)
+    app.state.knowledge_worker = asyncio.create_task(process_knowledge_queue())
+
+
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    task = app.state.knowledge_worker
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
 
 # middleware exception handlers
 app.middleware("http")(catch_exception_middleware)
@@ -59,6 +72,7 @@ app.include_router(upload_router)
 
 # 2. asking query
 app.include_router(ask_router)
+app.add_middleware(RequestSizeLimit, max_bytes=51 * 1024 * 1024)
 
 
 @app.get("/")
@@ -81,17 +95,11 @@ async def health_check(request: Request):
 async def readiness_check(request: Request):
     try:
         from modules.model_cache import get_cached_embedding_model, get_cached_pinecone_index
-        get_cached_embedding_model()
-        get_cached_pinecone_index()
+        await asyncio.to_thread(get_cached_embedding_model)
+        await asyncio.to_thread(get_cached_pinecone_index)
+        if await asyncio.to_thread(get_db) is None:
+            raise RuntimeError("Chat database unavailable")
         return success_payload({"ready": True}, message="Readiness check successful", request=request)
     except Exception as e:
         logger.error(f"Readiness check failed: {e}")
-        return {
-            "success": False,
-            "message": "Readiness check failed",
-            "data": {"ready": False},
-            "ready": False,
-            "error": str(e),
-            "requestId": getattr(request.state, "request_id", None),
-        }
-
+        return error_response("Readiness check failed", 503, request, data={"ready": False})

@@ -37,9 +37,14 @@ const userSchema = new Schema<IUser>({
     type: Boolean,
     default: false
   },
-  verificationToken: String,
-  resetPasswordToken: String,
-  resetPasswordExpire: Date,
+  verificationToken: { type: String, select: false },
+  verificationExpires: { type: Date, select: false },
+  sessionVersion: { type: Number, default: 0, select: false },
+  firebaseUid: { type: String, select: false, unique: true, sparse: true },
+  loginFailures: { type: Number, select: false },
+  lastLoginFailure: { type: Date, select: false },
+  resetPasswordToken: { type: String, select: false },
+  resetPasswordExpire: { type: Date, select: false },
   lastLogin: Date,
   isActive: {
     type: Boolean,
@@ -97,16 +102,8 @@ const userSchema = new Schema<IUser>({
 });
 
 // Hash password before saving
-userSchema.pre('save', async function(next) {
-  if (!this.isModified('password')) return next();
-  
-  try {
-    const salt = await bcrypt.genSalt(10);
-    this.password = await bcrypt.hash(this.password, salt);
-    next();
-  } catch (error) {
-    next(error as Error);
-  }
+userSchema.pre('save', async function() {
+  if (this.isModified('password')) this.password = await bcrypt.hash(this.password, 10);
 });
 
 // Compare password method
@@ -119,6 +116,11 @@ userSchema.methods.toJSON = function() {
   const userObject = this.toObject();
   delete userObject.password;
   delete userObject.verificationToken;
+  delete userObject.verificationExpires;
+  delete userObject.sessionVersion;
+  delete userObject.firebaseUid;
+  delete userObject.loginFailures;
+  delete userObject.lastLoginFailure;
   delete userObject.resetPasswordToken;
   delete userObject.resetPasswordExpire;
   return userObject;

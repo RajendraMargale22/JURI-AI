@@ -26,17 +26,6 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRole,
     }
   }, [isLoading, isAuthenticated, openAuthModal]);
 
-  // Auto-redirect admin users (like adityajare2004@gmail.com) to admin dashboard
-  useEffect(() => {
-    if (!isLoading && isAuthenticated && user) {
-      // If user is admin and trying to access non-admin routes, redirect to admin
-      if (user.role === 'admin' && !location.pathname.startsWith('/admin')) {
-        // Allow homepage access
-        // Intentionally no toast here to avoid duplicate notifications in development StrictMode.
-      }
-    }
-  }, [isLoading, isAuthenticated, user, location]);
-
   if (isLoading) {
     return (
       <div className="d-flex justify-content-center align-items-center" style={{ height: '100vh', background: '#0b1220' }}>

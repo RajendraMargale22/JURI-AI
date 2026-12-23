@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { api, apiBaseUrl } from '../services/api';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 
 interface Lawyer {
@@ -34,6 +36,8 @@ interface ConsultationRequest {
   id: string;
   lawyerId: string;
   lawyerName: string;
+  requesterName: string;
+  received: boolean;
   mode: string;
   preferredDate: string;
   note: string;
@@ -55,7 +59,7 @@ const getSafeTelHref = (phone: string): string | undefined => {
 };
 
 const LawyerNetworkPage: React.FC = () => {
-  const { isAuthenticated, user, updateUser } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   const [lawyers, setLawyers] = useState<Lawyer[]>([]);
   const [featuredLawyers, setFeaturedLawyers] = useState<Lawyer[]>([]);
@@ -65,7 +69,6 @@ const LawyerNetworkPage: React.FC = () => {
   const [cityFilter, setCityFilter] = useState('');
   const [languageFilter, setLanguageFilter] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('verified');
-  const [verifiedOnly, setVerifiedOnly] = useState(true);
   const [loading, setLoading] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [selectedLawyer, setSelectedLawyer] = useState<Lawyer | null>(null);
@@ -76,6 +79,8 @@ const LawyerNetworkPage: React.FC = () => {
     note: ''
   });
   const [myRequests, setMyRequests] = useState<ConsultationRequest[]>([]);
+  const [sendingRequest, setSendingRequest] = useState(false);
+  const requestId = useRef('');
 
   const [showApply, setShowApply] = useState(false);
   const [applying, setApplying] = useState(false);
@@ -97,11 +102,10 @@ const LawyerNetworkPage: React.FC = () => {
         page: '1',
         limit: '18',
         search,
-        specialization,
-        verifiedOnly: verifiedOnly ? 'true' : 'false'
+        specialization
       });
 
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/lawyers/public?${params.toString()}`);
+      const response = await fetch(`${apiBaseUrl}/lawyers/public?${params.toString()}`);
       if (!response.ok) {
         throw new Error('Failed to load lawyers');
       }
@@ -116,7 +120,7 @@ const LawyerNetworkPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [search, specialization, verifiedOnly]);
+  }, [search, specialization]);
 
   useEffect(() => {
     loadLawyers();
@@ -125,7 +129,7 @@ const LawyerNetworkPage: React.FC = () => {
   useEffect(() => {
     const loadFeaturedLawyers = async () => {
       try {
-        const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/lawyers/featured?limit=4`);
+        const response = await fetch(`${apiBaseUrl}/lawyers/featured?limit=4`);
         if (!response.ok) return;
         const data = await response.json();
         const list = (data?.data?.lawyers || data?.lawyers || []) as Lawyer[];
@@ -136,7 +140,6 @@ const LawyerNetworkPage: React.FC = () => {
     };
 
     const savedFavorites = localStorage.getItem('lawyerNetworkFavorites');
-    const savedRequests = localStorage.getItem('lawyerConsultRequests');
 
     if (savedFavorites) {
       try {
@@ -149,16 +152,6 @@ const LawyerNetworkPage: React.FC = () => {
       }
     }
 
-    if (savedRequests) {
-      try {
-        const parsed = JSON.parse(savedRequests);
-        if (Array.isArray(parsed)) {
-          setMyRequests(parsed);
-        }
-      } catch {
-        // ignore invalid storage
-      }
-    }
 
     loadFeaturedLawyers();
   }, []);
@@ -191,9 +184,6 @@ const LawyerNetworkPage: React.FC = () => {
       list = list.filter((lawyer) => (lawyer.languages || []).includes(languageFilter));
     }
 
-    if (verifiedOnly) {
-      list = list.filter((lawyer) => lawyer.verified);
-    }
 
     switch (sortBy) {
       case 'experience':
@@ -214,7 +204,7 @@ const LawyerNetworkPage: React.FC = () => {
     }
 
     return list;
-  }, [lawyers, cityFilter, languageFilter, sortBy, verifiedOnly]);
+  }, [lawyers, cityFilter, languageFilter, sortBy]);
 
   const toggleFavorite = (lawyerId: string) => {
     setFavorites((prev) => {
@@ -237,32 +227,42 @@ const LawyerNetworkPage: React.FC = () => {
       return;
     }
 
+    requestId.current = crypto.randomUUID();
     setSelectedLawyer(lawyer);
     setConsultationForm({ mode: 'video', preferredDate: '', note: '' });
     setShowConsultationModal(true);
   };
 
-  const submitConsultationRequest = (e: React.FormEvent) => {
+  const submitConsultationRequest = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedLawyer) return;
-
-    const request: ConsultationRequest = {
-      id: `${Date.now()}`,
-      lawyerId: selectedLawyer.id,
-      lawyerName: selectedLawyer.name,
-      mode: consultationForm.mode,
-      preferredDate: consultationForm.preferredDate,
-      note: consultationForm.note.trim(),
-      status: 'pending',
-      createdAt: new Date().toISOString()
-    };
-
-    const next = [request, ...myRequests].slice(0, 20);
-    setMyRequests(next);
-    localStorage.setItem('lawyerConsultRequests', JSON.stringify(next));
-    setShowConsultationModal(false);
-    toast.success(`Consultation request sent to ${selectedLawyer.name}`);
+    if (!selectedLawyer || sendingRequest) return;
+    setSendingRequest(true);
+    try {
+      const response = await api.post('/consultations', {
+        lawyerId: selectedLawyer.id, requestId: requestId.current, ...consultationForm
+      });
+      const request: ConsultationRequest = response.data.request;
+      setMyRequests(items => [request, ...items.filter(item => item.id !== request.id)]);
+      setShowConsultationModal(false);
+      toast.success('Request delivered to the lawyer’s inbox.');
+    } catch (error) {
+      toast.error(axios.isAxiosError(error) ? error.response?.data?.message || 'Could not deliver the request.' : 'Could not deliver the request.');
+    } finally {
+      setSendingRequest(false);
+    }
   };
+
+  useEffect(() => {
+    setMyRequests([]);
+    if (!user?.id) return;
+    const controller = new AbortController();
+    api.get('/consultations', { signal: controller.signal }).then(({ data }) => {
+      setMyRequests(data.requests || []);
+    }).catch(error => {
+      if (!axios.isCancel(error)) toast.error('Could not load consultation requests.');
+    });
+    return () => controller.abort();
+  }, [user?.id]);
 
   const submitApplication = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -288,7 +288,7 @@ const LawyerNetworkPage: React.FC = () => {
         consultationFee: Number(formData.consultationFee || '0')
       };
 
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/lawyers/apply`, {
+      const response = await fetch(`${apiBaseUrl}/lawyers/apply`, {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -304,7 +304,6 @@ const LawyerNetworkPage: React.FC = () => {
       }
 
       toast.success('Application submitted for verification');
-      updateUser({ role: 'lawyer' });
       setShowApply(false);
       loadLawyers();
     } catch (error: any) {
@@ -429,16 +428,6 @@ const LawyerNetworkPage: React.FC = () => {
                 </select>
               </div>
               <div className="col-md-3 d-flex align-items-center justify-content-between">
-                <div className="form-check">
-                  <input
-                    className="form-check-input"
-                    type="checkbox"
-                    checked={verifiedOnly}
-                    onChange={(e) => setVerifiedOnly(e.target.checked)}
-                    id="verifiedOnly"
-                  />
-                  <label className="form-check-label" htmlFor="verifiedOnly">Verified only</label>
-                </div>
                 <button className="btn btn-primary btn-sm" type="submit">Search</button>
               </div>
               <div className="col-md-3">
@@ -465,12 +454,12 @@ const LawyerNetworkPage: React.FC = () => {
         {!!myRequests.length && (
           <div className="card mb-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
             <div className="card-body">
-              <h6 className="mb-3">My Consultation Requests</h6>
+              <h6 className="mb-3">Consultation Inbox</h6>
               <div className="d-flex flex-column gap-2">
                 {myRequests.slice(0, 3).map((request) => (
                   <div key={request.id} className="d-flex justify-content-between align-items-center p-2 rounded" style={{ background: 'rgba(255,255,255,0.03)' }}>
                     <div>
-                      <div className="fw-semibold">{request.lawyerName}</div>
+                      <div className="fw-semibold">{request.received ? 'From ' + request.requesterName : 'To ' + request.lawyerName}</div>
                       <small style={{ color: 'rgba(255,255,255,0.65)' }}>
                         {request.mode} • {new Date(request.preferredDate).toLocaleString()}
                       </small>
@@ -627,7 +616,7 @@ const LawyerNetworkPage: React.FC = () => {
                 </div>
                 <div className="modal-footer">
                   <button type="button" className="btn btn-secondary" onClick={() => setShowConsultationModal(false)}>Cancel</button>
-                  <button type="submit" className="btn btn-primary">Send Request</button>
+                  <button type="submit" className="btn btn-primary" disabled={sendingRequest}>{sendingRequest ? "Sending…" : "Send Request"}</button>
                 </div>
               </form>
             </div>

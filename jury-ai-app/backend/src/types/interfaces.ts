@@ -17,6 +17,11 @@ export interface IUser extends Document {
   isVerified: boolean;
   isEmailVerified: boolean;
   verificationToken?: string;
+  verificationExpires?: Date;
+  sessionVersion: number;
+  firebaseUid?: string;
+  loginFailures?: number;
+  lastLoginFailure?: Date;
   emailVerificationToken?: string;
   passwordResetToken?: string;
   passwordResetExpires?: Date;

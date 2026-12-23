@@ -94,6 +94,46 @@
   cursor: not-allowed;
 }
 
+/* This white recovery card needs light form controls even in the dark app theme. */
+.forgot-password-page {
+  color-scheme: light;
+}
+
+.forgot-password-page input[type="email"] {
+  color: #172033;
+  caret-color: #4338ca;
+  background: #f8faff;
+  border-color: #94a3b8;
+  font-size: 16px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.forgot-password-page input[type="email"]::placeholder {
+  color: #59677d;
+  opacity: 1;
+}
+
+.forgot-password-page input[type="email"]:focus {
+  background: #fff;
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.14);
+}
+
+.forgot-password-page input[type="email"]:-webkit-autofill {
+  -webkit-text-fill-color: #172033;
+}
+
+.forgot-password-page .btn-primary {
+  background: linear-gradient(110deg, #4338ca, #6d35b4);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(67, 56, 202, 0.2);
+}
+
+.forgot-password-page .auth-footer a,
+.forgot-password-page .auth-back a {
+  color: #4338ca;
+}
+
 .form-options {
   display: flex;
   justify-content: space-between;

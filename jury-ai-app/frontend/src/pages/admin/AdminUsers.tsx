@@ -1,3 +1,4 @@
+import { apiBaseUrl } from '../../services/api';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../contexts/AuthContext';
@@ -38,7 +39,7 @@ const AdminUsers: React.FC = () => {
       });
 
       const token = localStorage.getItem('token');
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/users?${params}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/users?${params}`, {
         method: 'GET',
         credentials: 'include',
         headers: {
@@ -67,7 +68,7 @@ const AdminUsers: React.FC = () => {
   const handleStatusChange = async (userId: string, newStatus: string) => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/users/${userId}/status`, {
+      const response = await fetch(`${apiBaseUrl}/admin/users/${userId}/status`, {
         method: 'PUT',
         credentials: 'include',
         headers: {
@@ -94,7 +95,7 @@ const AdminUsers: React.FC = () => {
     if (window.confirm('Are you sure you want to delete this user?')) {
       try {
         const token = localStorage.getItem('token');
-        const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/users/${userId}`, {
+        const response = await fetch(`${apiBaseUrl}/admin/users/${userId}`, {
           method: 'DELETE',
           credentials: 'include',
           headers: {

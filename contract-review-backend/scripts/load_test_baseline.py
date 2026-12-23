@@ -1,3 +1,4 @@
+import os
 import json
 import statistics
 import threading
@@ -5,7 +6,7 @@ import time
 import urllib.request
 
 URL = "http://localhost:8001/contract-review/analyze"
-API_KEY = "dev-local-key"
+API_KEY = os.environ["CONTRACT_REVIEW_API_KEY"]
 TOTAL_REQUESTS = 100
 CONCURRENCY = 10
 PAYLOAD = "contract_text=1.%20Either%20party%20may%20terminate%20with%2030%20days%20notice."

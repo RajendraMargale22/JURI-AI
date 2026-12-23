@@ -121,6 +121,7 @@ def store_legal_query(
     try:
         document = {
             "userId": user_id,
+            "identityVerified": True,
             "query": query,
             "aiResponse": ai_response,
             "timestamp": datetime.utcnow(),
@@ -133,7 +134,7 @@ def store_legal_query(
         logger.info(f"✅ Stored query with ID: {result.inserted_id}")
         return str(result.inserted_id)
     except Exception as e:
-        logger.error(f"❌ Error storing query: {e}")
+        logger.warning("Query storage failed ({})", type(e).__name__)
         return None
 
 
@@ -242,7 +243,7 @@ def get_user_query_history(user_id: str, limit: int = 10) -> List[Dict]:
     
     try:
         queries = list(col.find(
-            {"userId": user_id}
+            {"userId": user_id, "identityVerified": True}
         ).sort("timestamp", -1).limit(limit))
         
         # Convert ObjectId to string for JSON serialization
@@ -255,7 +256,7 @@ def get_user_query_history(user_id: str, limit: int = 10) -> List[Dict]:
         return []
 
 
-def update_query_feedback(query_id: str, feedback: str) -> bool:
+def update_query_feedback(query_id: str, feedback: str, user_id: str) -> bool:
     """
     Update user feedback for a query
     
@@ -278,12 +279,12 @@ def update_query_feedback(query_id: str, feedback: str) -> bool:
     try:
         from bson.objectid import ObjectId
         result = col.update_one(
-            {"_id": ObjectId(query_id)},
+            {"_id": ObjectId(query_id), "userId": user_id, "identityVerified": True},
             {"$set": {"feedback": feedback}}
         )
-        return result.modified_count > 0
+        return result.matched_count > 0
     except Exception as e:
-        logger.error(f"❌ Error updating feedback: {e}")
+        logger.warning("Feedback storage failed ({})", type(e).__name__)
         return False
 
 

@@ -1,0 +1,32 @@
+MANAGED ARCHIVE SERVICES AGREEMENT
+Fictional sample for software testing
+
+1. Parties and term
+Orchid Ledger Services Private Limited (Customer) appoints Northbank Archive Systems Private Limited (Provider) to host a read-only archive from 1 January 2027 through 31 December 2027. The agreement expires automatically at the end of that day. All times are Indian Standard Time.
+
+2. Service and capacity
+The Customer supplies a fixed archive of 1,800 GB. The Provider will maintain the full archive in the primary workspace throughout the term. No additions, deletions, compression or changes in file size are permitted during the term. The subscription includes 2,000 GB of capacity.
+
+3. Fees and payment
+The subscription fee is INR 10,000 per month. Additional capacity is priced at INR 4 per GB per month. The Provider will issue monthly subscription invoices and one final capacity reconciliation under clause 8. Invoices are payable within 30 days. All amounts exclude taxes.
+
+4. Ownership and confidentiality
+The Customer retains ownership of its records. The Provider may process them only to perform this agreement. Each party will limit access to authorised personnel and keep the other party's confidential information private for three years after expiry.
+
+5. Usage records
+At the start of every hour the Provider records the total number of GB held across all workspaces assigned to the Customer. Each stored copy counts separately. The Customer may inspect the hourly records and dispute a measurement within 30 days of the final invoice.
+
+6. Service continuity
+The Provider maintains its own disaster recovery copies in a separate infrastructure account. Those copies are outside the Customer's workspaces and are excluded from usage records. No other copies are held except as described in clause 9.
+
+7. Termination
+Either party may terminate for a material breach that remains uncured for 30 days after written notice. On ordinary expiry, the Provider will follow the return procedure in clause 9. There is no fee for closing the account.
+
+8. Capacity reconciliation
+The highest single hourly reading in the service term determines the capacity for every month of that term. For each month, the Provider will apply the additional capacity rate in clause 3 to the amount by which that reading exceeds the included capacity in clause 2. The final invoice will include this adjustment once for each month served.
+
+9. Return of records
+On 31 December the Provider will create a complete, uncompressed copy of the archive in a transfer workspace for collection. The entire copy will be available there from 09:00 until 15:00, regardless of when the Customer downloads it. The transfer workspace is assigned to the Customer. The Provider will remove the copy at 15:00. Preparation and download of the export are provided free of charge.
+
+10. Liability and dispute resolution
+Each party's aggregate liability for damages is limited to INR 120,000. This limit does not apply to payment of invoiced service fees. The parties will first attempt to resolve disputes through negotiation. This agreement is governed by Indian law, and the courts in Pune will have jurisdiction.

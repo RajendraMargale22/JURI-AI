@@ -1,121 +1,100 @@
+
+from io import BytesIO
 from pathlib import Path
+from zipfile import ZipFile
 import os
-import re
+
 from fastapi import UploadFile
-from logger import logger
 
-
-MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))  # 10 MB default
-UPLOAD_SCAN_POLICY = os.getenv("UPLOAD_SCAN_POLICY", "basic").lower()
-
+MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(10 * 1024 * 1024)))
+MAX_TEXT_CHARS = 250_000
+MAX_PDF_PAGES = 150
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md"}
 ALLOWED_MIME_TYPES = {
     "application/pdf",
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "text/plain",
     "text/markdown",
-    "application/octet-stream",  # some clients send this for txt/md
+    "application/octet-stream",
 }
 
 
-def _sanitize_filename(filename: str) -> str:
-    base = Path(filename).name
-    return re.sub(r"[^a-zA-Z0-9._-]", "_", base)
+def _pdf_text(source: BytesIO) -> str:
+    from pypdf import PdfReader
+
+    reader = PdfReader(source)
+    if reader.is_encrypted:
+        raise ValueError("Remove PDF encryption before submitting the document")
+    if len(reader.pages) > MAX_PDF_PAGES:
+        raise ValueError("PDF exceeds the page limit")
+    pages = []
+    total = 0
+    for page in reader.pages:
+        contents = page.get_contents()
+        if contents is not None and len(contents.get_data()) > 8 * 1024 * 1024:
+            raise ValueError("PDF page exceeds extraction limits")
+        text = (page.extract_text() or "").strip()
+        if not text:
+            raise ValueError("Some PDF pages had no readable text. Upload a text-searchable version.")
+        total += len(text)
+        if total > MAX_TEXT_CHARS:
+            raise ValueError("Contract text exceeds extraction limits")
+        pages.append(text)
+    return "\n".join(pages)
 
 
-def _scan_uploaded_bytes(content: bytes, filename: str) -> None:
-    if UPLOAD_SCAN_POLICY == "off":
-        return
+def _docx_text(source: BytesIO) -> str:
+    from docx import Document
+    from docx.table import Table
+    from docx.text.paragraph import Paragraph
 
-    lower_name = filename.lower()
-    blocked_ext = {".exe", ".dll", ".bat", ".cmd", ".msi", ".sh", ".js", ".jar", ".ps1"}
-    if any(lower_name.endswith(ext) for ext in blocked_ext):
-        raise ValueError("Upload blocked by scanning policy")
+    with ZipFile(source) as archive:
+        entries = archive.infolist()
+        if len(entries) > 1000 or sum(entry.file_size for entry in entries) > 40 * 1024 * 1024:
+            raise ValueError("DOCX exceeds extraction limits")
+        if "word/document.xml" not in archive.namelist():
+            raise ValueError("Invalid Word document")
+    source.seek(0)
 
-    # Basic magic/header checks for executable content.
-    suspicious_headers = [
-        b"MZ",  # PE/EXE
-        b"\x7fELF",  # Linux executable
-        b"#!",  # script shebang
-    ]
-    if any(content.startswith(header) for header in suspicious_headers):
-        raise ValueError("Upload blocked by scanning policy")
+    def blocks(container):
+        for item in container.iter_inner_content():
+            if isinstance(item, Paragraph):
+                yield item.text
+            elif isinstance(item, Table):
+                for row in item.rows:
+                    yield " | ".join(" ".join(blocks(cell)) for cell in row.cells)
 
-    if UPLOAD_SCAN_POLICY == "strict":
-        lower_snippet = content[:4096].lower()
-        if b"<script" in lower_snippet:
-            raise ValueError("Upload blocked by strict scanning policy")
-
-
-def extract_text_from_pdf(file_path: str) -> str:
-    try:
-        from pypdf import PdfReader
-
-        reader = PdfReader(file_path)
-        pages = []
-        for page in reader.pages:
-            pages.append(page.extract_text() or "")
-        return "\n".join(pages).strip()
-    except Exception as error:  # pylint: disable=broad-except
-        logger.warning(f"PDF extraction failed: {error}")
-        return ""
+    return "\n".join(blocks(Document(source)))
 
 
-def extract_text_from_docx(file_path: str) -> str:
-    try:
-        from docx import Document  # python-docx
-
-        document = Document(file_path)
-        return "\n".join(p.text for p in document.paragraphs).strip()
-    except Exception as error:  # pylint: disable=broad-except
-        logger.warning(f"DOCX extraction failed: {error}")
-        return ""
-
-
-def extract_text_from_txt(file_path: str) -> str:
-    try:
-        return Path(file_path).read_text(encoding="utf-8", errors="ignore").strip()
-    except Exception as error:  # pylint: disable=broad-except
-        logger.warning(f"Text extraction failed: {error}")
-        return ""
-
-
-def save_upload_file(file: UploadFile, upload_dir: str = "./uploaded_contracts") -> str:
-    Path(upload_dir).mkdir(parents=True, exist_ok=True)
-    filename = file.filename or "uploaded_contract.txt"
-    safe_name = _sanitize_filename(filename)
-    extension = Path(safe_name).suffix.lower()
-
-    if extension not in ALLOWED_EXTENSIONS:
-        raise ValueError("Unsupported file type. Allowed: PDF, DOCX, TXT, MD")
-
-    content_type = (file.content_type or "").lower()
-    if content_type and content_type not in ALLOWED_MIME_TYPES:
-        raise ValueError("Unsupported content type for uploaded file")
-
-    file_path = Path(upload_dir) / safe_name
-
+def extract_upload_text(file: UploadFile) -> str:
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in ALLOWED_EXTENSIONS:
+        raise ValueError("Supported file types are PDF, DOCX, TXT and Markdown")
+    if file.content_type and file.content_type.lower() not in ALLOWED_MIME_TYPES:
+        raise ValueError("Unsupported upload content type")
     content = file.file.read(MAX_UPLOAD_BYTES + 1)
-    if len(content) > MAX_UPLOAD_BYTES:
-        raise ValueError(f"File too large. Max allowed size is {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
-
-    _scan_uploaded_bytes(content, safe_name)
-
-    with open(file_path, "wb") as output_file:
-        output_file.write(content)
-
-    return str(file_path)
-
-
-def extract_contract_text(file_path: str) -> str:
-    extension = Path(file_path).suffix.lower()
-
-    if extension == ".pdf":
-        return extract_text_from_pdf(file_path)
-    if extension == ".docx":
-        return extract_text_from_docx(file_path)
-    if extension in {".txt", ".md"}:
-        return extract_text_from_txt(file_path)
-
-    logger.warning(f"Unsupported file extension for extraction: {extension}")
-    return ""
+    if not content or len(content) > MAX_UPLOAD_BYTES:
+        raise ValueError("File is empty or exceeds the upload size limit")
+    try:
+        if suffix == ".pdf":
+            if b"%PDF-" not in content[:1024]:
+                raise ValueError("Invalid PDF file")
+            text = _pdf_text(BytesIO(content))
+        elif suffix == ".docx":
+            if not content.startswith(b"PK\x03\x04"):
+                raise ValueError("Invalid Word document")
+            text = _docx_text(BytesIO(content))
+        else:
+            text = content.decode("utf-8-sig")
+    except UnicodeDecodeError as error:
+        raise ValueError("Upload a UTF-8 text document") from error
+    except ValueError:
+        raise
+    except Exception as error:
+        raise ValueError("Document is damaged or could not be read") from error
+    if not text.strip():
+        raise ValueError("Document has no readable text")
+    if len(text) > MAX_TEXT_CHARS:
+        raise ValueError("Contract text exceeds extraction limits")
+    return text.strip()

@@ -1,3 +1,4 @@
+import { apiBaseUrl } from '../../services/api';
 import React, { useState, useEffect } from 'react';
 
 interface DashboardStats {
@@ -33,7 +34,7 @@ const AdminDashboardHome: React.FC = () => {
   const fetchDashboardStats = async () => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/dashboard`, {
+      const response = await fetch(`${apiBaseUrl}/admin/dashboard`, {
         method: 'GET',
         credentials: 'include',
         headers: {

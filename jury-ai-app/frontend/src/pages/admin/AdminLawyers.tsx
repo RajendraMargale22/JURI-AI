@@ -1,3 +1,4 @@
+import { apiBaseUrl } from '../../services/api';
 import React, { useState, useEffect } from 'react';
 
 interface Lawyer {
@@ -44,7 +45,7 @@ const AdminLawyers: React.FC = () => {
       });
 
       const token = localStorage.getItem('token');
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/lawyers?${params}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/lawyers?${params}`, {
         method: 'GET',
         credentials: 'include',
         headers: {
@@ -73,7 +74,7 @@ const AdminLawyers: React.FC = () => {
   const handleVerificationAction = async (lawyerId: string, action: 'approve' | 'reject', reason?: string) => {
     try {
       const token = localStorage.getItem('token');
-      const response = await fetch(`${process.env.REACT_APP_API_URL || ''}/admin/lawyers/${lawyerId}/verify`, {
+      const response = await fetch(`${apiBaseUrl}/admin/lawyers/${lawyerId}/verify`, {
         method: 'PUT',
         credentials: 'include',
         headers: {

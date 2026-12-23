@@ -32,6 +32,11 @@ export const responseEnvelope = (req: Request, res: Response, next: NextFunction
       });
     }
 
+    if (Array.isArray(payload)) {
+      return originalJson({ success: true, message: 'OK', data: payload, requestId });
+    }
+    // Serialize documents before spreading fields so only their public view is returned.
+    if (typeof payload?.toJSON === 'function') payload = payload.toJSON();
     const message = payload?.message || 'OK';
     let data = payload;
     if (payload && typeof payload === 'object') {

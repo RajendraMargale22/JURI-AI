@@ -55,7 +55,9 @@ For each service, click **+ New Service** → **GitHub Repo** → select the sam
   FRONTEND_URL=https://<your-frontend-service>.up.railway.app
   CLIENT_URL=https://<your-frontend-service>.up.railway.app
   CORS_ORIGINS=https://<your-frontend-service>.up.railway.app
-  FASTAPI_URL=https://<your-chatbot-service>.up.railway.app/ask/
+  FASTAPI_URL=https://<your-chatbot-service>.up.railway.app
+  CONTRACT_REVIEW_URL=http://<private-contract-review-host>:8001
+  CONTRACT_REVIEW_API_KEY=<new-server-only-key>
   SESSION_SECRET=<generate-a-strong-secret>
   ADMIN_EMAIL=admin@juryai.com
   SITE_NAME=Jury AI
@@ -77,8 +79,6 @@ For each service, click **+ New Service** → **GitHub Repo** → select the sam
   ```
   REACT_APP_API_URL=https://<your-backend-service>.up.railway.app/api
   REACT_APP_CHATBOT_API_URL=https://<your-chatbot-service>.up.railway.app
-  REACT_APP_CONTRACT_REVIEW_API_URL=https://<your-contract-review-service>.up.railway.app
-  REACT_APP_CONTRACT_REVIEW_API_KEY=<your-api-key>
   REACT_APP_FIREBASE_API_KEY=<your-firebase-api-key>
   REACT_APP_FIREBASE_AUTH_DOMAIN=<your-project>.firebaseapp.com
   REACT_APP_FIREBASE_PROJECT_ID=<your-project-id>
@@ -95,6 +95,8 @@ For each service, click **+ New Service** → **GitHub Repo** → select the sam
   ```
   MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/jury-ai?retryWrites=true&w=majority
   CORS_ORIGINS=https://<your-frontend-service>.up.railway.app,https://<your-backend-service>.up.railway.app
+  AUTH_PROFILE_URL=https://<your-backend-service>.up.railway.app/api/auth/profile
+  PINECONE_INDEX_NAME=<your-pinecone-index>
   PINECONE_API_KEY=<your-pinecone-key>
   GROQ_API_KEY=<your-groq-key>
   GOOGLE_API_KEY=<your-google-api-key>
@@ -107,11 +109,19 @@ For each service, click **+ New Service** → **GitHub Repo** → select the sam
 - **Settings → Watch Paths**: `contract-review-backend/**`
 - **Variables** (add these):
   ```
-  CORS_ORIGINS=https://<your-frontend-service>.up.railway.app
+  CONTRACT_REVIEW_API_KEYS=<same-new-server-only-key>
   ```
-- **Settings → Networking**: Generate a public domain
+- Keep this service on private networking. Use its service URL and configured port in the main backend.
 
 ---
+
+## Security migration
+
+- Rotate the JWT secret and the old browser-exposed contract-review key before deployment. Remove the old contract-review variables from the frontend and rebuild it. Review existing administrator accounts and rotate affected administrator passwords.
+- Configure SMTP before requiring email verification or two-factor login. Existing unverified users can sign in with their password to request a verification link. Professionally verified lawyers must have an explicit verified lawyer status to publish.
+- Keep database and upload archives outside version control. The next commit removes the tracked copies. Prior commits, clones, and existing deployments still require coordinated cleanup and access review.
+- Re-ingest approved public knowledge-base documents into the new namespace. Older vectors are deliberately excluded until reviewed. Older chat records without proven user ownership are excluded from the history endpoint.
+- For local contract review, set the same key in the Express backend as `CONTRACT_REVIEW_API_KEY` and in the contract service as `CONTRACT_REVIEW_API_KEYS`. The Python Docker builds install dependencies from the service lockfiles.
 
 ## Step 4: Deploy
 

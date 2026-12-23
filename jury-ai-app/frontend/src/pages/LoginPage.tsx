@@ -1,8 +1,8 @@
+import { api } from '../services/api';
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import axios from 'axios';
-import { signInWithPopup } from 'firebase/auth';
+import { signInWithPopup } from '@firebase/auth';
 import { useAuth } from '../contexts/AuthContext';
 import { firebaseAuth, firebaseEnabled, googleProvider } from '../config/firebase';
 import './AuthPage.css';
@@ -42,7 +42,7 @@ const LoginPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      const response = await axios.post('/auth/login', formData);
+      const response = await api.post('/auth/login', formData);
       const data = response.data as any;
       
       if (data.success) {
@@ -99,7 +99,7 @@ const LoginPage: React.FC = () => {
       const result = await signInWithPopup(firebaseAuth, googleProvider);
       const idToken = await result.user.getIdToken();
 
-      const response = await axios.post('/auth/google', { idToken });
+      const response = await api.post('/auth/google', { idToken });
       const data = response.data as any;
 
       if (data.success) {

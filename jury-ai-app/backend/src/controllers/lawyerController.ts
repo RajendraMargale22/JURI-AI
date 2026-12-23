@@ -34,8 +34,8 @@ const mapLawyerPublic = (lawyer: any) => ({
   city: lawyer.city || '',
   consultationFee: lawyer.consultationFee || 0,
   languages: lawyer.languages || [],
-  verificationStatus: lawyer.lawyerVerificationStatus || (lawyer.isEmailVerified ? 'verified' : 'pending'),
-  verified: (lawyer.lawyerVerificationStatus || (lawyer.isEmailVerified ? 'verified' : 'pending')) === 'verified',
+  verificationStatus: lawyer.lawyerVerificationStatus || 'pending',
+  verified: (lawyer.lawyerVerificationStatus || 'pending') === 'verified',
   availability: 'Contact for availability'
 });
 
@@ -45,7 +45,6 @@ export const getPublicLawyers = async (req: AuthRequest, res: Response) => {
     const limit = asPositiveInt(req.query.limit, 12, 50);
     const search = asString(req.query.search, 120);
     const specialization = asString(req.query.specialization, 80);
-    const verifiedOnly = (req.query.verifiedOnly as string) === 'true';
 
     if (mongoose.connection.readyState !== 1) {
       return res.json({
@@ -57,18 +56,8 @@ export const getPublicLawyers = async (req: AuthRequest, res: Response) => {
 
     const skip = (page - 1) * limit;
 
-    const query: any = { role: 'lawyer', isActive: true };
+    const query: any = { role: 'lawyer', isActive: true, lawyerVerificationStatus: 'verified' };
     const andConditions: any[] = [];
-
-    if (verifiedOnly) {
-      andConditions.push({
-        $or: [
-          { lawyerVerificationStatus: 'verified' },
-          { lawyerVerificationStatus: { $exists: false }, isEmailVerified: true },
-          { lawyerVerificationStatus: null, isEmailVerified: true }
-        ]
-      });
-    }
 
     if (specialization) {
       query.specialization = { $in: [specialization] };
@@ -133,11 +122,7 @@ export const getFeaturedLawyers = async (req: AuthRequest, res: Response) => {
     const lawyers = await User.find({
       role: 'lawyer',
       isActive: true,
-      $or: [
-        { lawyerVerificationStatus: 'verified' },
-        { lawyerVerificationStatus: { $exists: false }, isEmailVerified: true },
-        { lawyerVerificationStatus: null, isEmailVerified: true }
-      ]
+      lawyerVerificationStatus: 'verified'
     })
       .select('-password')
       .sort({ experience: -1, createdAt: -1 })
@@ -193,7 +178,9 @@ export const applyAsLawyer = async (req: AuthRequest, res: Response) => {
       });
     }
 
-    user.role = 'lawyer';
+    if (user.role === 'admin' || user.lawyerVerificationStatus === 'verified' || user.lawyerVerificationStatus === 'suspended') {
+      return res.status(409).json({ message: 'This account cannot submit a new lawyer application' });
+    }
     user.specialization = specializationList;
     user.experience = Math.max(0, Number(experience) || 0);
     user.barNumber = safeBarNumber;
@@ -201,7 +188,6 @@ export const applyAsLawyer = async (req: AuthRequest, res: Response) => {
     user.consultationFee = Math.max(0, Number(consultationFee) || 0);
     user.languages = languageList;
     user.lawyerVerificationStatus = 'pending';
-    user.isEmailVerified = false;
 
     if (!user.profile) user.profile = {};
     if (phone !== undefined) user.profile.phone = asString(phone, 30);
@@ -239,7 +225,7 @@ export const getMyLawyerProfile = async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    if (user.role !== 'lawyer') {
+    if (user.role !== 'lawyer' && !user.lawyerVerificationStatus) {
       return res.status(403).json({
         success: false,
         message: 'You are not registered as a lawyer'

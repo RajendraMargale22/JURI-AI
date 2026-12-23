@@ -1,4 +1,5 @@
 from io import BytesIO
+import pytest
 
 from fastapi.testclient import TestClient
 
@@ -9,7 +10,12 @@ from services import runtime_state
 
 
 client = TestClient(main.app)
-AUTH_HEADERS = {"X-API-Key": "dev-local-key"}
+AUTH_HEADERS = {"X-API-Key": "contract-review-test-key"}
+
+
+@pytest.fixture(autouse=True)
+def configured_api_key(monkeypatch):
+    monkeypatch.setattr(security_middleware, "_ALLOWED_API_KEYS", {AUTH_HEADERS["X-API-Key"]})
 
 
 def post_analyze(*, data=None, files=None):
@@ -424,3 +430,24 @@ def test_native_summary_understatement_gets_consistency_suggestion():
 
     if payload["high_risk_clauses"] > 0:
         assert any("consistency check" in s.lower() for s in payload["suggestions"])
+
+
+def test_word_table_is_included_in_review():
+    from docx import Document
+
+    document = Document()
+    document.add_paragraph("1. The parties agree to protect Confidential Information.")
+    document.add_table(rows=1, cols=1).cell(0, 0).text = "2. Payment must be made within 30 days."
+    upload = BytesIO()
+    document.save(upload)
+    upload.seek(0)
+    response = post_analyze(files={"file": ("example.docx", upload,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document")})
+    assert response.status_code == 200
+    assert "Payment Terms" in response.json()["key_clauses_found"]
+
+
+def test_rejected_upload_does_not_produce_analysis_of_only_the_pasted_text():
+    response = post_analyze(data={"contract_text": "Example contract"},
+        files={"file": ("document.pdf", BytesIO(b"Not a PDF"), "application/pdf")})
+    assert response.status_code == 400

@@ -1,6 +1,6 @@
 import express, { Response } from 'express';
 import mongoose from 'mongoose';
-import { auth } from '../middleware/auth';
+import { auth, lawyerAuth, canPublishLegalContent } from '../middleware/auth';
 import Template from '../models/Template';
 import multer from 'multer';
 import path from 'path';
@@ -69,7 +69,7 @@ const fileFilter = (req: any, file: Express.Multer.File, cb: multer.FileFilterCa
   if (allowedMimes.includes(file.mimetype)) {
     cb(null, true);
   } else {
-    cb(new Error('Invalid file type. Only PDF, DOC, and DOCX files are allowed.'));
+    cb(null, false);
   }
 };
 
@@ -77,7 +77,7 @@ const upload = multer({
   storage: storage,
   fileFilter: fileFilter,
   limits: {
-    fileSize: 10 * 1024 * 1024 // 10MB max file size
+    fileSize: 10 * 1024 * 1024, files: 1, fields: 10, fieldSize: 100_000, parts: 12
   }
 });
 
@@ -242,7 +242,7 @@ router.get('/:id/file', auth, async (req: AuthRequest, res: Response) => {
   activeTemplateDownloads += 1;
   try {
     // Admins and Lawyers can access templates even if they are inactive (for debugging/management)
-    const isSpecialRole = req.user?.role === 'admin' || req.user?.role === 'lawyer';
+    const isSpecialRole = canPublishLegalContent(req.user);
     const query: any = { _id: req.params.id };
     if (!isSpecialRole) {
       query.isActive = true;
@@ -329,16 +329,20 @@ router.post('/:id/generate', auth, async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ message: 'Template not found' });
     }
 
-    // Replace placeholders in template content with user-provided values
-    let generatedContent = template.content;
-    
-    if (fields) {
-      Object.keys(fields).forEach(key => {
-        const placeholder = `{{${escapeRegExp(key)}}}`;
-        const value = fields[key] || `[${key}]`;
-        generatedContent = generatedContent.replace(new RegExp(placeholder, 'g'), value);
-      });
+    // Expand each placeholder once, treating submitted values as plain text.
+    if (fields != null && (typeof fields !== 'object' || Array.isArray(fields))) {
+      return res.status(400).json({ message: 'Invalid template fields' });
     }
+    let remaining = 1_000_000 - template.content.length;
+    const generatedContent = template.content.replace(/\{\{([^{}]{1,200})\}\}/g, (match, key: string) => {
+      if (remaining < 0 || !fields || !Object.prototype.hasOwnProperty.call(fields, key)) return match;
+      const value = fields[key];
+      const text = typeof value === 'number' || typeof value === 'string' ? String(value) : '';
+      const replacement = text || '[' + key + ']';
+      remaining -= replacement.length - match.length;
+      return remaining < 0 ? '' : replacement;
+    });
+    if (remaining < 0) return res.status(413).json({ message: 'Generated document is too large' });
 
     // Increment download count
     template.downloads += 1;
@@ -356,14 +360,9 @@ router.post('/:id/generate', auth, async (req: AuthRequest, res: Response) => {
 });
 
 // Create new template (admin/lawyer only)
-router.post('/', auth, async (req: AuthRequest, res: Response) => {
+router.post('/', lawyerAuth, async (req: AuthRequest, res: Response) => {
   try {
     const { title, description, category, content, fields } = req.body;
-
-    // Check if user is admin or lawyer
-    if (req.user?.role !== 'admin' && req.user?.role !== 'lawyer') {
-      return res.status(403).json({ message: 'Access denied. Admin or lawyer role required.' });
-    }
 
     if (!title || !description || !category || !content) {
       return res.status(400).json({ message: 'Title, description, category, and content are required' });
@@ -396,13 +395,8 @@ router.post('/', auth, async (req: AuthRequest, res: Response) => {
 });
 
 // Upload template with file (admin/lawyer only) - stores file in MongoDB
-router.post('/upload', auth, upload.single('file'), async (req: AuthRequest, res: Response) => {
+router.post('/upload', lawyerAuth, upload.single('file'), async (req: AuthRequest, res: Response) => {
   try {
-    // Check if user is admin or lawyer
-    if (req.user?.role !== 'admin' && req.user?.role !== 'lawyer') {
-      return res.status(403).json({ message: 'Access denied. Admin or lawyer role required.' });
-    }
-
     const { title, description, category } = req.body;
 
     if (!title || !description || !category) {
@@ -468,7 +462,7 @@ router.put('/:id', auth, async (req: AuthRequest, res: Response) => {
 
     // Check if user is the creator or admin
     const userId = req.user?._id?.toString() || req.user?.id?.toString();
-    if (template.createdBy.toString() !== userId && req.user?.role !== 'admin') {
+    if ((template.createdBy?.toString() !== userId || !canPublishLegalContent(req.user)) && req.user?.role !== 'admin') {
       return res.status(403).json({ message: 'Access denied' });
     }
 
@@ -500,7 +494,7 @@ router.delete('/:id', auth, async (req: AuthRequest, res: Response) => {
 
     // Check if user is the creator or admin
     const userId = req.user?._id?.toString() || req.user?.id?.toString();
-    if (template.createdBy.toString() !== userId && req.user?.role !== 'admin') {
+    if ((template.createdBy?.toString() !== userId || !canPublishLegalContent(req.user)) && req.user?.role !== 'admin') {
       return res.status(403).json({ message: 'Access denied' });
     }
 
