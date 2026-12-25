@@ -3,10 +3,14 @@ from typing import List, Literal, Optional, Dict, Any
 
 
 class ClauseResult(BaseModel):
+    topic: Optional[str] = None
+    reference: Optional[str] = None
+    unfair_score: float = Field(ge=0, le=1)
+    evidence: str
     clause_text: str
     ml_risk_level: Literal["low", "medium", "high"]
     ml_confidence: float = Field(ge=0, le=1)
-    ml_source: Literal["ml", "heuristic"]
+    ml_source: Literal["ml"]
     indian_risks: List[str]
     final_risk_level: Literal["low", "medium", "high"]
 
@@ -29,7 +33,7 @@ class AnalyzeContractResponse(BaseModel):
     medium_risk_clauses: int = 0
     low_risk_clauses: int = 0
     clause_results: List[ClauseResult] = []
-    source: Literal["legacy", "native", "ml"]
+    source: Literal["ml"]
 
 
 class HealthResponse(BaseModel):
@@ -39,5 +43,4 @@ class HealthResponse(BaseModel):
     data: Optional[Dict[str, Any]] = None
     status: str
     service: str
-    legacy_loaded: bool
     version: str

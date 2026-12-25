@@ -1,184 +1,16 @@
+import re
+from typing import Optional
+
 from fastapi import APIRouter, Depends, File, Form, UploadFile, Request
 from fastapi.responses import JSONResponse
+from jury_v2.inference import review
 from models.schemas import AnalyzeContractResponse
-from pydantic import ValidationError
 from services.document_parser import MAX_TEXT_CHARS, extract_upload_text
 from services.review_engine import analyze_contract_native
-from services.clause_extraction import split_into_clauses
-from services.indian_rules_enhanced import (
-    apply_indian_rules,
-    compute_final_risk_score as compute_final_risk_score_enhanced,
-)
-from services.ml_classifier import (
-    classify_clause_optional,
-    classify_clauses_optional,
-    classify_clauses_ml_only,
-)
+from services.indian_rules_enhanced import apply_indian_rules, compute_final_risk_score
 from middlewares.security import enforce_rate_limit, limit_concurrency
-from services import runtime_state
-from logger import logger
-from typing import Optional, Any
 
 router = APIRouter(prefix="/contract-review", tags=["contract-review"])
-
-
-def _to_risk_label(value: Any, *, fallback: str = "low") -> str:
-    text = str(value or "").strip().lower()
-    if text in {"low", "medium", "high"}:
-        return text
-    return fallback
-
-
-def _coerce_clause_results(rows: Any) -> list[dict]:
-    if not isinstance(rows, list):
-        return []
-
-    normalized: list[dict] = []
-    for row in rows:
-        if not isinstance(row, dict):
-            continue
-
-        ml_conf = row.get("ml_confidence", 0.5)
-        try:
-            ml_conf = float(ml_conf)
-        except (TypeError, ValueError):
-            ml_conf = 0.5
-        ml_conf = min(1.0, max(0.0, ml_conf))
-
-        indian_risks = row.get("indian_risks", [])
-        if not isinstance(indian_risks, list):
-            indian_risks = []
-
-        normalized.append(
-            {
-                "clause_text": str(row.get("clause_text") or "")[:1000],
-                "ml_risk_level": _to_risk_label(row.get("ml_risk_level"), fallback="low"),
-                "ml_confidence": ml_conf,
-                "ml_source": "ml" if str(row.get("ml_source") or "").lower() == "ml" else "heuristic",
-                "indian_risks": [str(note) for note in indian_risks][:12],
-                "final_risk_level": _to_risk_label(
-                    row.get("final_risk_level", row.get("final_risk")), fallback="low"
-                ),
-            }
-        )
-
-    return normalized
-
-
-def _detect_output_contradictions(payload: dict) -> list[str]:
-    issues: list[str] = []
-
-    key_clauses = {str(item).strip().lower() for item in payload.get("key_clauses_found", []) if str(item).strip()}
-    missing_clauses = {str(item).strip().lower() for item in payload.get("missing_clauses", []) if str(item).strip()}
-    overlap = sorted(key_clauses.intersection(missing_clauses))
-    if overlap:
-        issues.append(
-            "Consistency check: clauses marked both present and missing were auto-reconciled "
-            f"({', '.join(overlap[:3])})."
-        )
-
-    summary_text = str(payload.get("summary") or "").lower()
-    high_count = int(payload.get("high_risk_clauses") or 0)
-    risky_count = int(payload.get("risky_clauses") or 0)
-    risk_level = _to_risk_label(payload.get("risk_level"), fallback="medium")
-
-    if high_count > 0 and any(token in summary_text for token in ["no major", "no significant", "no material"]):
-        issues.append("Consistency check: summary language may understate identified high-risk clauses.")
-
-    if risky_count == 0 and risk_level in {"medium", "high"}:
-        issues.append("Consistency check: overall risk is elevated but no risky clauses were counted.")
-
-    if risk_level == "high" and high_count == 0:
-        issues.append("Consistency check: overall high risk with zero high-risk clauses detected.")
-
-    return issues
-
-
-def _validate_response_payload(payload: dict, request_id: Optional[str]) -> AnalyzeContractResponse:
-    adjusted = dict(payload)
-    adjusted["requestId"] = request_id
-
-    adjusted["clause_results"] = _coerce_clause_results(adjusted.get("clause_results", []))
-    adjusted["clauses_analyzed"] = int(adjusted.get("clauses_analyzed", len(adjusted["clause_results"])))
-
-    high = sum(1 for row in adjusted["clause_results"] if row.get("final_risk_level") == "high")
-    medium = sum(1 for row in adjusted["clause_results"] if row.get("final_risk_level") == "medium")
-    low = max(0, len(adjusted["clause_results"]) - high - medium)
-
-    adjusted["high_risk_clauses"] = int(adjusted.get("high_risk_clauses", high))
-    adjusted["medium_risk_clauses"] = int(adjusted.get("medium_risk_clauses", medium))
-    adjusted["low_risk_clauses"] = int(adjusted.get("low_risk_clauses", low))
-    adjusted["risky_clauses"] = int(adjusted.get("risky_clauses", high + medium))
-    adjusted["risk_score"] = min(100, max(0, int(adjusted.get("risk_score", 50))))
-    adjusted["risk_level"] = _to_risk_label(adjusted.get("risk_level"), fallback="medium")
-
-    contradictions = _detect_output_contradictions(adjusted)
-    if contradictions:
-        suggestions = adjusted.get("suggestions", [])
-        if not isinstance(suggestions, list):
-            suggestions = []
-        adjusted["suggestions"] = list(dict.fromkeys([*suggestions, *contradictions]))[:25]
-
-    key_items = [str(item) for item in adjusted.get("key_clauses_found", [])]
-    missing_items = [str(item) for item in adjusted.get("missing_clauses", [])]
-    missing_set = {item.strip().lower() for item in missing_items if item.strip()}
-    adjusted["key_clauses_found"] = [item for item in key_items if item.strip().lower() not in missing_set]
-
-    try:
-        return AnalyzeContractResponse(**adjusted)
-    except ValidationError as error:
-        logger.error(f"AnalyzeContractResponse validation failed: {error}")
-        adjusted["source"] = (
-            "native"
-            if adjusted.get("source") not in {"legacy", "native", "ml"}
-            else adjusted.get("source")
-        )
-        adjusted["document_type"] = str(adjusted.get("document_type") or "contract")
-        adjusted["summary"] = str(adjusted.get("summary") or "Contract analysis completed with validation fallback.")
-        adjusted["key_clauses_found"] = adjusted.get("key_clauses_found") or []
-        adjusted["missing_clauses"] = adjusted.get("missing_clauses") or []
-        adjusted["suggestions"] = adjusted.get("suggestions") or ["Review output with a legal expert."]
-        return AnalyzeContractResponse(**adjusted)
-
-
-def _normalize_legacy_payload(payload: dict, request_id: Optional[str]) -> AnalyzeContractResponse:
-    clause_results = payload.get("clause_results", [])
-    high_count = sum(1 for row in clause_results if row.get("final_risk_level") == "high")
-    medium_count = sum(1 for row in clause_results if row.get("final_risk_level") == "medium")
-    low_count = max(0, len(clause_results) - high_count - medium_count)
-
-    return _validate_response_payload(
-        {
-            "success": True,
-            "message": "Contract analysis completed",
-            "data": {"source": "legacy"},
-            "summary": payload.get("summary", "Legacy analysis completed"),
-            "document_type": payload.get("document_type", "contract"),
-            "risk_level": payload.get("risk_level", "medium"),
-            "risk_score": int(payload.get("risk_score", 50)),
-            "key_clauses_found": payload.get("key_clauses_found", []),
-            "missing_clauses": payload.get("missing_clauses", []),
-            "suggestions": payload.get("suggestions", ["Review output with a legal expert."]),
-            "clauses_analyzed": int(payload.get("clauses_analyzed", 0)),
-            "risky_clauses": int(payload.get("risky_clauses", 0)),
-            "high_risk_clauses": int(payload.get("high_risk_clauses", high_count)),
-            "medium_risk_clauses": int(payload.get("medium_risk_clauses", medium_count)),
-            "low_risk_clauses": int(payload.get("low_risk_clauses", low_count)),
-            "clause_results": clause_results,
-            "source": "legacy",
-        },
-        request_id,
-    )
-
-
-def _merge_risk_levels(ml_level: str, indian_risks: list[str], ml_source: str) -> str:
-    if any("high risk" in note.lower() for note in indian_risks):
-        return "high"
-    if any("medium risk" in note.lower() for note in indian_risks):
-        return "medium" if ml_level == "low" else ml_level
-    if ml_level == "medium" and ml_source == "heuristic":
-        return "low"
-    return ml_level
 
 
 def _build_summary(clauses_analyzed: int, risky_clauses: int, clause_results: list[dict], base_summary: str) -> str:
@@ -198,7 +30,7 @@ def _build_summary(clauses_analyzed: int, risky_clauses: int, clause_results: li
         for row in clause_results:
             for note in row.get("indian_risks", []):
                 notes.append(note)
-    unique_notes = list(dict.fromkeys(notes))[:4]
+    unique_notes = sorted(dict.fromkeys(notes), key=lambda n: not n.lower().startswith("high risk"))[:4]
 
     finding_text = "; ".join(unique_notes) if unique_notes else "No major clause-level legal red flags detected"
     return (
@@ -207,202 +39,54 @@ def _build_summary(clauses_analyzed: int, risky_clauses: int, clause_results: li
     )
 
 
-def compute_final_risk_score(
-    clauses: list[dict],
-    *,
-    missing_clauses: int = 0,
-    required_clauses: int = 0,
-) -> dict:
-    # Compatibility wrapper for existing imports/tests.
-    return compute_final_risk_score_enhanced(
-        clauses,
-        missing_clauses=missing_clauses,
-        required_clauses=required_clauses,
-    )
-
-
-def _run_current_architecture(extracted_text: str, request_id: Optional[str]) -> AnalyzeContractResponse:
-    native_result = analyze_contract_native(extracted_text)
-    clauses = split_into_clauses(extracted_text)
-    clause_results = []
-    risky_clauses = 0
-
-    ml_results = classify_clauses_optional(clauses) if clauses else []
-
-    for idx, clause in enumerate(clauses):
-        ml_result = ml_results[idx] if idx < len(ml_results) else classify_clause_optional(clause)
-        indian_risks = apply_indian_rules(clause, extracted_text)
-        final_risk = _merge_risk_levels(ml_result["risk_level"], indian_risks, ml_result["source"])
-
-        has_material_indian = any(
-            ("high risk" in note.lower()) or ("medium risk" in note.lower())
-            for note in indian_risks
-        )
-        has_material_ml = (ml_result["risk_level"] == "high") or (
-            ml_result["source"] != "heuristic" and ml_result["risk_level"] == "medium"
-        )
-
-        if final_risk in {"high", "medium"} and (has_material_indian or has_material_ml):
-            risky_clauses += 1
-
-        clause_results.append(
-            {
-                "clause_text": clause[:1000],
-                "ml_risk_level": ml_result["risk_level"],
-                "ml_confidence": ml_result["confidence"],
-                "ml_source": ml_result["source"],
-                "indian_risks": indian_risks,
-                "final_risk_level": final_risk,
-            }
-        )
-
-    if clauses:
-        required_count = len(native_result.get("missing_clauses", [])) + len(
-            native_result.get("key_clauses_found", [])
-        )
-        final_agg = compute_final_risk_score(
-            clause_results,
-            missing_clauses=len(native_result.get("missing_clauses", [])),
-            required_clauses=required_count,
-        )
-        native_result["risk_score"] = final_agg["score"]
-        native_result["risk_level"] = final_agg["verdict"]
-        native_result["high_risk_clauses"] = final_agg["high"]
-        native_result["medium_risk_clauses"] = final_agg["medium"]
-        native_result["low_risk_clauses"] = final_agg["low"]
+def _run_v2(text: str, request_id: Optional[str]):
+    try:
+        report = review(text)
+    except ValueError as exc:
+        return JSONResponse(status_code=422, content={"success": False, "message": str(exc), "requestId": request_id})
+    rows = report["clause_results"]
+    structural = analyze_contract_native(text)
+    found, missing = structural["key_clauses_found"], structural["missing_clauses"]
+    if "Parties" in missing and re.search(r"\bparties (?:and term|to this)\b", text, re.I):
+        missing.remove("Parties")
+        found.append("Parties")
+    # Preserve the service's existing domain checks in addition to offline V2.
+    for row in rows:
+        notes = apply_indian_rules(row["clause_text"], text)
+        row["indian_risks"].extend(notes)
+        if any(n.lower().startswith("high risk") for n in notes):
+            row["final_risk_level"] = "high"
+        elif row["final_risk_level"] == "low" and any(n.lower().startswith("medium risk") for n in notes):
+            row["final_risk_level"] = "medium"
+    agg = compute_final_risk_score(rows, missing_clauses=len(missing), required_clauses=len(found)+len(missing))
+    count = agg["medium"] + agg["high"]
+    score = agg["score"]
+    if not agg["high"]:
+        # Missing boilerplate or model-only flags cannot justify high priority.
+        score = min(69, score)
+        if len(missing) >= 3 or report["findings"]:
+            score = max(40, score)
+    elif agg["verdict"] == "high" or any(f["level"] == "high" for f in report["findings"]):
+        score = max(70, score)
     else:
-        native_result["high_risk_clauses"] = 0
-        native_result["medium_risk_clauses"] = 0
-        native_result["low_risk_clauses"] = 0
-
-    extra_suggestions = []
-    for row in clause_results:
-        extra_suggestions.extend(row["indian_risks"])
-    if any(row["final_risk_level"] == "high" for row in clause_results):
-        extra_suggestions.insert(
-            0, "Consistency check: the structural summary was supplemented with high-risk clause findings."
-        )
-    native_result["suggestions"] = list(dict.fromkeys(extra_suggestions + native_result["suggestions"]))[:20]
-
-    summary_text = _build_summary(
-        clauses_analyzed=len(clauses),
-        risky_clauses=risky_clauses,
-        clause_results=clause_results,
-        base_summary=native_result["summary"],
-    )
-
-    return _validate_response_payload(
-        {
-            "success": True,
-            "message": "Contract analysis completed",
-            "data": {"source": "native"},
-            "summary": summary_text,
-            "document_type": native_result["document_type"],
-            "risk_level": native_result["risk_level"],
-            "risk_score": native_result["risk_score"],
-            "key_clauses_found": native_result["key_clauses_found"],
-            "missing_clauses": native_result["missing_clauses"],
-            "suggestions": native_result["suggestions"],
-            "clauses_analyzed": len(clauses),
-            "risky_clauses": risky_clauses,
-            "high_risk_clauses": int(native_result.get("high_risk_clauses", 0)),
-            "medium_risk_clauses": int(native_result.get("medium_risk_clauses", 0)),
-            "low_risk_clauses": int(native_result.get("low_risk_clauses", 0)),
-            "clause_results": clause_results,
-            "source": "native",
-        },
-        request_id,
-    )
-
-
-def _run_ml_primary(extracted_text: str, request_id: Optional[str]) -> Optional[AnalyzeContractResponse]:
-    clauses = split_into_clauses(extracted_text)
-    if not clauses:
-        return None
-
-    ml_results = classify_clauses_ml_only(clauses)
-    if ml_results is None or len(ml_results) != len(clauses):
-        return None
-
-    native_result = analyze_contract_native(extracted_text)
-    clause_results = []
-    risky_clauses = 0
-
-    for clause, ml_result in zip(clauses, ml_results):
-        indian_risks = apply_indian_rules(clause, extracted_text)
-        final_risk = _merge_risk_levels(ml_result["risk_level"], indian_risks, ml_result["source"])
-
-        has_material_indian = any(
-            ("high risk" in note.lower()) or ("medium risk" in note.lower())
-            for note in indian_risks
-        )
-        has_material_ml = (ml_result["risk_level"] == "high") or (ml_result["risk_level"] == "medium")
-
-        if final_risk in {"high", "medium"} and (has_material_indian or has_material_ml):
-            risky_clauses += 1
-
-        clause_results.append(
-            {
-                "clause_text": clause[:1000],
-                "ml_risk_level": ml_result["risk_level"],
-                "ml_confidence": ml_result["confidence"],
-                "ml_source": ml_result["source"],
-                "indian_risks": indian_risks,
-                "final_risk_level": final_risk,
-            }
-        )
-
-    required_count = len(native_result.get("missing_clauses", [])) + len(
-        native_result.get("key_clauses_found", [])
-    )
-    final_agg = compute_final_risk_score(
-        clause_results,
-        missing_clauses=len(native_result.get("missing_clauses", [])),
-        required_clauses=required_count,
-    )
-    native_result["risk_score"] = final_agg["score"]
-    native_result["risk_level"] = final_agg["verdict"]
-    native_result["high_risk_clauses"] = final_agg["high"]
-    native_result["medium_risk_clauses"] = final_agg["medium"]
-    native_result["low_risk_clauses"] = final_agg["low"]
-
-    extra_suggestions = []
-    for row in clause_results:
-        extra_suggestions.extend(row["indian_risks"])
-    if any(row["final_risk_level"] == "high" for row in clause_results):
-        extra_suggestions.insert(
-            0, "Consistency check: the structural summary was supplemented with high-risk clause findings."
-        )
-    native_result["suggestions"] = list(dict.fromkeys(extra_suggestions + native_result["suggestions"]))[:20]
-
-    summary_text = _build_summary(
-        clauses_analyzed=len(clauses),
-        risky_clauses=risky_clauses,
-        clause_results=clause_results,
-        base_summary=native_result["summary"],
-    )
-
-    return _validate_response_payload(
-        {
-            "success": True,
-            "message": "Contract analysis completed",
-            "data": {"source": "ml"},
-            "summary": summary_text,
-            "document_type": native_result["document_type"],
-            "risk_level": native_result["risk_level"],
-            "risk_score": native_result["risk_score"],
-            "key_clauses_found": native_result["key_clauses_found"],
-            "missing_clauses": native_result["missing_clauses"],
-            "suggestions": native_result["suggestions"],
-            "clauses_analyzed": len(clauses),
-            "risky_clauses": risky_clauses,
-            "high_risk_clauses": int(native_result.get("high_risk_clauses", 0)),
-            "medium_risk_clauses": int(native_result.get("medium_risk_clauses", 0)),
-            "low_risk_clauses": int(native_result.get("low_risk_clauses", 0)),
-            "clause_results": clause_results,
-            "source": "ml",
-        },
-        request_id,
+        score = max(40, score)
+    verdict = "high" if score >= 70 else "medium" if score >= 40 else "low"
+    summary = _build_summary(len(rows), count, rows, "")
+    if not count and missing:
+        summary += f" Check missing context for {', '.join(missing)}."
+    actions = [f["action"] for f in report["findings"]]
+    if agg["high"]:
+        actions.append("Consistency check: verify high-risk findings against all exceptions and schedules.")
+    actions.extend(f"Check whether the document covers {item}." for item in missing)
+    actions.extend(note for row in rows for note in row["indian_risks"])
+    return AnalyzeContractResponse(
+        requestId=request_id, high_risk_clauses=agg["high"], medium_risk_clauses=agg["medium"],
+        low_risk_clauses=agg["low"],
+        data={"source": "ml", "engine": report["engine"], "findings": report["findings"]},
+        summary=summary + " Experimental screening only. Verify the full agreement.",
+        source="ml", document_type=structural["document_type"], risk_level=verdict, risk_score=score,
+        key_clauses_found=found, missing_clauses=missing, suggestions=list(dict.fromkeys(actions))[:25],
+        clause_results=rows, clauses_analyzed=len(rows), risky_clauses=count,
     )
 
 
@@ -459,16 +143,4 @@ def analyze_contract(
             }
         )
 
-    ml_response = _run_ml_primary(extracted_text, request_id)
-    if ml_response is not None:
-        return ml_response
-
-    if runtime_state.legacy_analyzer is not None:
-        try:
-            legacy_result = runtime_state.legacy_analyzer(extracted_text)
-            return _normalize_legacy_payload(legacy_result, request_id)
-        except Exception as error:  # pylint: disable=broad-except
-            logger.warning(f"Legacy analyzer failed, falling back to native engine: {error}")
-
-    logger.info("ML model unavailable; using current contract review architecture")
-    return _run_current_architecture(extracted_text, request_id)
+    return _run_v2(extracted_text, request_id)

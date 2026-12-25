@@ -1,0 +1,7 @@
+SOFTWARE SUBSCRIPTION
+Fictional example for testing
+
+1. The annual service renews automatically.
+2. Cancellation notice is due 90 days before renewal.
+3. Fee increases are announced 30 days before renewal.
+4. The only cancellation portal opens 20 days before renewal.

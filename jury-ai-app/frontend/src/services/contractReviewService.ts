@@ -7,7 +7,11 @@ export interface ClauseResult {
   clause_text: string;
   ml_risk_level: RiskLevel;
   ml_confidence: number;
-  ml_source: 'ml' | 'heuristic';
+  ml_source: 'ml';
+  reference: string;
+  topic: string;
+  evidence: string;
+  unfair_score: number;
   indian_risks: string[];
   final_risk_level: RiskLevel;
 }
@@ -27,7 +31,17 @@ export interface ContractAnalyzeResponse {
   medium_risk_clauses: number;
   low_risk_clauses: number;
   clause_results: ClauseResult[];
-  source: 'legacy' | 'native' | 'ml';
+  source: 'ml';
+  data: {
+    engine: string;
+    findings: Array<{
+      level: RiskLevel;
+      references: string[];
+      message: string;
+      action: string;
+      calculation?: { assumptions: string[] };
+    }>;
+  };
 }
 
 export const contractReviewService = {
@@ -43,6 +57,10 @@ export const contractReviewService = {
 
     try {
       const response = await api.post<ContractAnalyzeResponse>('/contract-review/analyze', formData);
+      if (!response.data?.success || !Array.isArray(response.data.clause_results) ||
+          !Array.isArray(response.data.data?.findings)) {
+        throw new Error('The review service needs an update. Restart the contract backend and try again.');
+      }
       return response.data;
     } catch (error) {
       if (axios.isAxiosError(error)) {

@@ -100,4 +100,3 @@ mongo-data/
 contract-review-backend/data/kaggle/complete.json
 contract-review-backend/data/kaggle/all_reshaped_clauses.csv
 contract-review-backend/data/kaggle/clause_boundary_data.csv
-contract-review-backend/models/risk_classifier_sklearn/sklearn_pipeline.joblib

@@ -29,13 +29,13 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Set
 
 from fastapi.testclient import TestClient
+from unittest.mock import patch
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
 import main
-from services import runtime_state
 
 
 @dataclass
@@ -73,14 +73,13 @@ def evaluate(dataset_path: str, api_key: str) -> Dict[str, Any]:
     if not isinstance(dataset, list):
         raise ValueError("Dataset must be a JSON array")
 
-    client = TestClient(main.app)
-    
-    # Bypass rate limits for evaluation
     from middlewares.security import enforce_rate_limit
-    main.app.dependency_overrides[enforce_rate_limit] = lambda: None
-    
-    runtime_state.legacy_analyzer = None  # evaluate native path only
+    with patch.dict(main.app.dependency_overrides, {enforce_rate_limit: lambda: None}):
+        with TestClient(main.app) as client:
+            return _evaluate_rows(client, dataset, api_key)
 
+
+def _evaluate_rows(client, dataset, api_key):
     stats = EvalStats(total=len(dataset))
     details: List[Dict[str, Any]] = []
 
@@ -154,7 +153,7 @@ def evaluate(dataset_path: str, api_key: str) -> Dict[str, Any]:
 def main_cli() -> None:
     parser = argparse.ArgumentParser(description="Evaluate contract review quality on labeled dataset")
     parser.add_argument("--dataset", required=True, help="Path to evaluation dataset JSON")
-    parser.add_argument("--api-key", default=os.getenv("CONTRACT_REVIEW_API_KEY"), required=not os.getenv("CONTRACT_REVIEW_API_KEY"), help="API key header value")
+    parser.add_argument("--api-key", default="local-in-process-evaluation", help="API key header value")
     parser.add_argument("--out", default="", help="Optional output file for JSON report")
     args = parser.parse_args()
 

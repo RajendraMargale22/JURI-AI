@@ -9,3 +9,4 @@ venv/
 uploaded_contracts/
 data/
 tests/
+temp/

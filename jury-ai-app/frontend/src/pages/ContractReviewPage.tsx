@@ -1,529 +1,182 @@
-import { apiBaseUrl } from '../services/api';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { FontAwesomeIcon as Icon } from '@fortawesome/react-fontawesome';
+import { faArrowRight, faArrowUpFromBracket, faCheck, faCircleInfo, faCommentDots, faFileLines,
+  faHouse, faLayerGroup, faListCheck, faMagnifyingGlass, faScaleBalanced, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { apiBaseUrl } from '../services/api';
 import { contractReviewService, ContractAnalyzeResponse, RiskLevel } from '../services/contractReviewService';
+import './ContractReview.css';
 
-type TabKey = 'summary' | 'risks' | 'groups' | 'clauses';
+const tabs = ['Overview', 'Findings', 'By topic', 'All clauses'] as const;
+const levels: RiskLevel[] = ['high', 'medium', 'low'];
+const example = `1. The subscription renews automatically.
+2. Cancellation notice is due 90 days before renewal.
+3. Fee increases are announced 30 days before renewal.
+4. The only cancellation portal opens 20 days before renewal.`;
 
-type FlatRisk = {
-  message: string;
-  risk: RiskLevel;
-  clauseIndex: number;
-  clauseText: string;
-};
-
-type RiskGroup = {
-  icon: string;
-  label: string;
-  color: string;
-  items: string[];
-};
-
-const badgeStyle = (risk: RiskLevel): React.CSSProperties => {
-  if (risk === 'high') {
-    return { background: 'rgba(248,113,113,0.18)', color: '#f87171', border: '1px solid rgba(248,113,113,0.3)' };
-  }
-  if (risk === 'medium') {
-    return { background: 'rgba(251,191,36,0.18)', color: '#fbbf24', border: '1px solid rgba(251,191,36,0.3)' };
-  }
-  return { background: 'rgba(52,211,153,0.18)', color: '#34d399', border: '1px solid rgba(52,211,153,0.3)' };
-};
-
-const getRiskFromNote = (note: string): RiskLevel | null => {
-  const lower = note.toLowerCase();
-  if (lower.includes('high risk')) return 'high';
-  if (lower.includes('medium risk')) return 'medium';
-  if (lower.includes('low risk')) return 'low';
-  return null;
-};
-
-const RiskBadge: React.FC<{ risk: RiskLevel }> = ({ risk }) => {
-  const s = badgeStyle(risk);
-  return (
-    <span
-      style={{
-        ...s,
-        borderRadius: 6,
-        padding: '2px 8px',
-        fontSize: 11,
-        fontWeight: 700,
-        letterSpacing: 1,
-        fontFamily: 'monospace',
-      }}
-    >
-      {risk.toUpperCase()}
-    </span>
-  );
-};
-
-const ScoreArc: React.FC<{ score: number }> = ({ score }) => {
-  const r = 54;
-  const cx = 70;
-  const cy = 70;
-  const circumference = Math.PI * r;
-  const filled = (Math.max(0, Math.min(100, score)) / 100) * circumference;
-  const color = score >= 70 ? '#ef4444' : score >= 40 ? '#f97316' : '#22c55e';
-
-  return (
-    <svg width={140} height={90} viewBox="0 0 140 90">
-      <path
-        d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
-        fill="none"
-        stroke="rgba(255,255,255,0.08)"
-        strokeWidth={10}
-        strokeLinecap="round"
-      />
-      <path
-        d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`}
-        fill="none"
-        stroke={color}
-        strokeWidth={10}
-        strokeLinecap="round"
-        strokeDasharray={`${filled} ${circumference}`}
-      />
-      <text x={cx} y={cy - 6} textAnchor="middle" fill={color} fontSize={28} fontWeight={800} fontFamily="monospace">
-        {score}
-      </text>
-      <text x={cx} y={cy + 10} textAnchor="middle" fill="rgba(255,255,255,0.4)" fontSize={11} fontFamily="monospace">
-        /100
-      </text>
-    </svg>
-  );
-};
-
-const categorizeRisk = (message: string): string => {
-  const lower = message.toLowerCase();
-  if (lower.includes('interest') || lower.includes('payment') || lower.includes('penal') || lower.includes('loan')) {
-    return 'money';
-  }
-  if (lower.includes('assignment') || lower.includes('amend') || lower.includes('deemed acceptance') || lower.includes('sole discretion amendment')) {
-    return 'control';
-  }
-  if (lower.includes('guarantee') || lower.includes('liability') || lower.includes('indemnity')) {
-    return 'liability';
-  }
-  if (lower.includes('sarfaesi') || lower.includes('default') || lower.includes('notice') || lower.includes('waiver')) {
-    return 'rights';
-  }
-  if (lower.includes('data') || lower.includes('privacy') || lower.includes('consent') || lower.includes('credit bureau')) {
-    return 'privacy';
-  }
-  return 'other';
-};
-
-const ContractReviewPage: React.FC = () => {
-  const [contractText, setContractText] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<ContractAnalyzeResponse | null>(null);
-  const [activeTab, setActiveTab] = useState<TabKey>('summary');
-  const [showAllClauses, setShowAllClauses] = useState(false);
-  const [documentAnalysisEnabled, setDocumentAnalysisEnabled] = useState(true);
-
+function ReviewReport({ report }: {report: ContractAnalyzeResponse}) {
+  const [tab, select] = useState<typeof tabs[number]>('Overview');
+  const [filter, setFilter] = useState('');
+  const [query, search] = useState('');
+  const [reference, focus] = useState('');
+  const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    const fetchFeatureSettings = async () => {
-      try {
-        const response = await fetch(`${apiBaseUrl}/auth/settings`);
-        if (!response.ok) return;
-        const data = await response.json();
-        const payload = data?.data || data;
-        setDocumentAnalysisEnabled(payload?.documentAnalysisEnabled !== false);
-      } catch (error) {
-        console.error('Failed to fetch feature settings for contract review:', error);
-      }
-    };
-
-    fetchFeatureSettings();
+    title.current?.focus({ preventScroll: true });
+    title.current?.closest('.cr-report')?.scrollIntoView({ block: 'start' });
   }, []);
-
-  const canAnalyze = useMemo(() => Boolean((contractText && contractText.trim()) || file), [contractText, file]);
-
-  const flatRisks = useMemo<FlatRisk[]>(() => {
-    if (!result) return [];
-
-    const risks: FlatRisk[] = [];
-    result.clause_results.forEach((row, index) => {
-      row.indian_risks.forEach((note) => {
-        const risk = getRiskFromNote(note);
-        if (!risk) return;
-        if (risk === 'low') return;
-        risks.push({
-          message: note,
-          risk,
-          clauseIndex: index + 1,
-          clauseText: row.clause_text,
-        });
-      });
-    });
-
-    return risks;
-  }, [result]);
-
-  const uniqueTopRisks = useMemo(() => {
-    const seen = new Set<string>();
-    const ordered = [...flatRisks].sort((a, b) => {
-      const weight = (r: RiskLevel) => (r === 'high' ? 2 : r === 'medium' ? 1 : 0);
-      return weight(b.risk) - weight(a.risk);
-    });
-    return ordered.filter((r) => {
-      if (seen.has(r.message)) return false;
-      seen.add(r.message);
-      return true;
-    }).slice(0, 5);
-  }, [flatRisks]);
-
-  const groupedRisks = useMemo<RiskGroup[]>(() => {
-    const map: Record<string, RiskGroup> = {
-      money: { icon: '💰', label: 'Money & Interest', color: '#ef4444', items: [] },
-      rights: { icon: '⚖️', label: 'Legal Rights & Enforcement', color: '#ef4444', items: [] },
-      liability: { icon: '🔒', label: 'Guarantee & Liability', color: '#ef4444', items: [] },
-      control: { icon: '📋', label: 'Contract Control', color: '#f97316', items: [] },
-      privacy: { icon: '🛡️', label: 'Data & Consent', color: '#f97316', items: [] },
-      other: { icon: '📌', label: 'Other Risks', color: '#f97316', items: [] },
-    };
-
-    const dedupe = new Set<string>();
-    flatRisks.forEach((r) => {
-      if (dedupe.has(r.message)) return;
-      dedupe.add(r.message);
-      map[categorizeRisk(r.message)].items.push(r.message);
-    });
-
-    return Object.values(map).filter((g) => g.items.length > 0);
-  }, [flatRisks]);
-
-  const recommendedActions = useMemo(() => {
-    const actions: string[] = [];
-    const has = (token: string) => flatRisks.some((r) => r.message.toLowerCase().includes(token));
-
-    if (has('interest') || has('penal')) actions.push('Negotiate interest/penalty terms and cap penal rates.');
-    if (has('without notice') || has('waiver')) actions.push('Require fair notice periods before enforcement actions.');
-    if (has('sole discretion') || has('deemed acceptance') || has('unilateral')) actions.push('Remove unilateral amendment/discretion clauses or add mutual consent.');
-    if (has('guarantee') || has('liability')) actions.push('Limit personal guarantee/liability scope and add clear caps.');
-    if (has('data') || has('consent')) actions.push('Add explicit consent and purpose limits for data sharing.');
-    actions.push('Consult a qualified lawyer before signing.');
-
-    return Array.from(new Set(actions)).slice(0, 6);
-  }, [flatRisks]);
-
-  const filteredClauseResults = useMemo(() => {
-    if (!result) {
-      return [] as ContractAnalyzeResponse['clause_results'];
-    }
-    if (showAllClauses) {
-      return result.clause_results;
-    }
-    return result.clause_results.filter(
-      (row) => row.final_risk_level !== 'low' || row.indian_risks.some((n) => {
-        const risk = getRiskFromNote(n);
-        return risk === 'high' || risk === 'medium';
-      }),
-    );
-  }, [result, showAllClauses]);
-
-  const riskCounts = useMemo(() => {
-    if (!result) {
-      return { high: 0, medium: 0, low: 0 };
-    }
-
-    const high = typeof result.high_risk_clauses === 'number'
-      ? result.high_risk_clauses
-      : result.clause_results.filter((r) => r.final_risk_level === 'high').length;
-    const medium = typeof result.medium_risk_clauses === 'number'
-      ? result.medium_risk_clauses
-      : result.clause_results.filter((r) => r.final_risk_level === 'medium').length;
-    const low = typeof result.low_risk_clauses === 'number'
-      ? result.low_risk_clauses
-      : result.clause_results.filter((r) => r.final_risk_level === 'low').length;
-
-    return { high, medium, low };
-  }, [result]);
-
-  const onAnalyze = async () => {
-    if (!documentAnalysisEnabled || !canAnalyze || loading) {
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-
-    try {
-      const response = await contractReviewService.analyzeContract(contractText, file || undefined);
-      setResult(response);
-      setActiveTab('summary');
-      setShowAllClauses(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to analyze contract');
-      setResult(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="container py-4" style={{ maxWidth: 1200 }}>
-      <div className="d-flex justify-content-between align-items-center mb-3">
-        <h2 className="mb-0" style={{ color: '#e2e8f0' }}>Contract Review</h2>
-        <div className="d-flex gap-2">
-          <Link to="/" className="btn btn-outline-light home-nav-btn btn-sm">Home</Link>
-          <Link to="/chat" className="btn btn-outline-info btn-sm">AI Chat</Link>
-        </div>
-      </div>
-
-      <div className="card border-0 mb-4" style={{ background: 'rgba(255,255,255,0.04)' }}>
-        <div className="card-body">
-          {!documentAnalysisEnabled && (
-            <div className="alert alert-warning">
-              Contract review is currently disabled by admin settings.
-            </div>
-          )}
-          <div className="row g-3">
-            <div className="col-12">
-              <label className="form-label text-light">Paste contract text (optional)</label>
-              <textarea
-                className="form-control"
-                rows={8}
-                value={contractText}
-                onChange={(e) => setContractText(e.target.value)}
-                placeholder="Paste your agreement/contract text here..."
-                disabled={!documentAnalysisEnabled}
-              />
-            </div>
-            <div className="col-md-8">
-              <label className="form-label text-light">Upload file (optional: PDF/DOCX/TXT)</label>
-              <input
-                type="file"
-                className="form-control"
-                accept=".pdf,.docx,.txt,.md"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
-                disabled={!documentAnalysisEnabled}
-              />
-              {file && <small className="text-info">Selected: {file.name}</small>}
-            </div>
-            <div className="col-md-4 d-flex align-items-end">
-              <button className="btn btn-primary w-100" onClick={onAnalyze} disabled={!documentAnalysisEnabled || !canAnalyze || loading}>
-                {loading ? 'Analyzing...' : 'Analyze Contract'}
-              </button>
-            </div>
-          </div>
-
-          {error && <div className="alert alert-danger mt-3 mb-0">{error}</div>}
-        </div>
-      </div>
-
-      {result && (
-        <>
-          <div
-            style={{
-              background: 'linear-gradient(135deg, rgba(239,68,68,0.12) 0%, rgba(239,68,68,0.04) 100%)',
-              border: '1px solid rgba(239,68,68,0.3)',
-              borderRadius: 12,
-              padding: '20px 24px',
-              marginBottom: 20,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 20,
-              flexWrap: 'wrap',
-            }}
-          >
-            <div style={{ flex: '0 0 auto' }}>
-              <ScoreArc score={result.risk_score} />
-            </div>
-            <div style={{ flex: 1, minWidth: 220 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6, flexWrap: 'wrap' }}>
-                <RiskBadge risk={result.risk_score >= 70 ? 'high' : result.risk_score >= 40 ? 'medium' : 'low'} />
-                <span className="text-secondary small text-uppercase">{result.source === 'native' ? 'Rules-based analysis' : result.source === 'ml' ? 'Model and rules analysis' : 'Legacy analysis'}</span>
-              </div>
-              <p className="mb-0 text-light" style={{ fontSize: 15, fontWeight: 600, lineHeight: 1.4 }}>
-                {result.risk_score >= 70
-                  ? 'This agreement is materially one-sided. Strongly review before signing.'
-                  : result.risk_score >= 40
-                    ? 'This agreement has important risks. Negotiate key clauses before signing.'
-                    : 'This agreement appears relatively balanced, with some clauses to review.'}
-              </p>
-              <div style={{ display: 'flex', gap: 16, marginTop: 12, flexWrap: 'wrap' }}>
-                <div>
-                  <span className="text-light fw-bold" style={{ fontFamily: 'monospace', fontSize: 20 }}>{result.clauses_analyzed}</span>
-                  <span className="text-secondary small ms-1">Clauses</span>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-                <div>
-                  <span className="fw-bold" style={{ color: '#ef4444', fontFamily: 'monospace', fontSize: 20 }}>
-                    {riskCounts.high}
-                  </span>
-                  <span className="text-secondary small ms-1">High</span>
-                </div>
-                <div>
-                  <span className="fw-bold" style={{ color: '#f97316', fontFamily: 'monospace', fontSize: 20 }}>
-                    {riskCounts.medium}
-                  </span>
-                  <span className="text-secondary small ms-1">Medium</span>
-                </div>
-                <div>
-                  <span className="fw-bold" style={{ color: '#22c55e', fontFamily: 'monospace', fontSize: 20 }}>
-                    {riskCounts.low}
-                  </span>
-                  <span className="text-secondary small ms-1">Low</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: 4, marginBottom: 20, background: 'rgba(255,255,255,0.04)', borderRadius: 8, padding: 4 }}>
-            {[
-              { id: 'summary', label: '📋 Summary' },
-              { id: 'risks', label: '🔴 Key Risks' },
-              { id: 'groups', label: '📂 By Category' },
-              { id: 'clauses', label: '📄 Clauses' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as TabKey)}
-                style={{
-                  flex: 1,
-                  padding: '8px 4px',
-                  borderRadius: 6,
-                  fontSize: 13,
-                  fontWeight: 500,
-                  color: activeTab === tab.id ? '#e6edf3' : 'rgba(255,255,255,0.4)',
-                  background: activeTab === tab.id ? 'rgba(255,255,255,0.1)' : 'transparent',
-                  border: 'none',
-                }}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {activeTab === 'summary' && (
-            <>
-              <div className="card border-0 mb-3" style={{ background: 'rgba(255,255,255,0.04)' }}>
-                <div className="card-body">
-                  <h5 className="text-light">Summary</h5>
-                  <p className="text-light mb-0">{result.summary}</p>
-                </div>
-              </div>
-
-              <div className="card border-0" style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.2)' }}>
-                <div className="card-body">
-                  <h5 className="mb-3" style={{ color: '#ef4444' }}>Recommended Actions</h5>
-                  <ul className="mb-0 text-light">
-                    {recommendedActions.map((a, i) => (
-                      <li key={`${a}-${i}`}>{a}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </>
-          )}
-
-          {activeTab === 'risks' && (
-            <div className="d-flex flex-column gap-2 mb-3">
-              {uniqueTopRisks.length === 0 ? (
-                <div className="text-secondary">No major high/medium risk findings.</div>
-              ) : (
-                uniqueTopRisks.map((r, i) => (
-                  <div key={`${r.message}-${i}`} className="card border-0" style={{ background: 'rgba(255,255,255,0.04)' }}>
-                    <div className="card-body">
-                      <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
-                        <div className="text-light fw-semibold">{r.message}</div>
-                        <RiskBadge risk={r.risk} />
-                      </div>
-                      <div className="text-secondary small">
-                        Clause #{r.clauseIndex}: {r.clauseText.slice(0, 180)}{r.clauseText.length > 180 ? '...' : ''}
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          )}
-
-          {activeTab === 'groups' && (
-            <div className="d-flex flex-column gap-2 mb-3">
-              {groupedRisks.map((g) => (
-                <div key={g.label} className="card border-0" style={{ background: 'rgba(255,255,255,0.04)' }}>
-                  <div className="card-body">
-                    <div className="d-flex align-items-center gap-2 mb-2">
-                      <span style={{ fontSize: 18 }}>{g.icon}</span>
-                      <span className="text-light fw-semibold">{g.label}</span>
-                      <span className="ms-auto" style={{ color: g.color, fontFamily: 'monospace' }}>{g.items.length} issues</span>
-                    </div>
-                    <ul className="mb-0 text-light">
-                      {g.items.slice(0, 4).map((item, i) => (
-                        <li key={`${item}-${i}`}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {activeTab === 'clauses' && (
-            <div className="card border-0" style={{ background: 'rgba(255,255,255,0.04)' }}>
-              <div className="card-body">
-                <div className="d-flex justify-content-between align-items-center mb-2">
-                  <h5 className="text-light mb-0">Clause-Level Analysis</h5>
-                  <button
-                    className="btn btn-outline-light btn-sm"
-                    onClick={() => setShowAllClauses((prev) => !prev)}
-                  >
-                    {showAllClauses ? 'Show risky only' : `Show all (${result.clause_results.length})`}
-                  </button>
-                </div>
-                {!showAllClauses && (
-                  <div className="text-secondary small mb-2">
-                    Showing risky/material clauses only ({filteredClauseResults.length}).
-                  </div>
-                )}
-                <div className="table-responsive">
-                  <table className="table table-dark table-striped align-middle">
-                    <thead>
-                      <tr>
-                        <th>Clause</th>
-                        <th>ML Risk</th>
-                        <th>ML Source</th>
-                        <th>Confidence</th>
-                        <th>Indian Risks</th>
-                        <th>Final Risk</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredClauseResults.map((row, idx) => (
-                        <tr key={`${idx}-${row.clause_text.slice(0, 24)}`}>
-                          <td style={{ minWidth: 280 }}>{row.clause_text}</td>
-                          <td>
-                            <span className="badge" style={badgeStyle(row.ml_risk_level)}>{row.ml_risk_level}</span>
-                          </td>
-                          <td><span className="text-uppercase">{row.ml_source}</span></td>
-                          <td>{row.ml_source === 'ml' ? Math.round(row.ml_confidence * 100) + '%' : '—'}</td>
-                          <td>
-                            {row.indian_risks.length === 0 ? (
-                              <span className="text-secondary">None</span>
-                            ) : (
-                              <ul className="mb-0">
-                                {row.indian_risks.map((risk, i) => <li key={`${risk}-${i}`}>{risk}</li>)}
-                              </ul>
-                            )}
-                          </td>
-                          <td>
-                            <span className="badge" style={badgeStyle(row.final_risk_level)}>{row.final_risk_level}</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-        </>
-      )}
+  useEffect(() => {
+    if (reference) document.getElementById('cr-' + reference)?.focus();
+  }, [reference, tab]);
+  const rows = report.clause_results;
+  const counts = [report.high_risk_clauses, report.medium_risk_clauses, report.low_risk_clauses];
+  const visible = rows.filter(r => (!filter || r.final_risk_level === filter) &&
+    (r.topic + ' ' + r.clause_text).toLowerCase().includes(query.toLowerCase()));
+  const flagged = rows.filter(r => r.final_risk_level !== 'low');
+  const topics = Array.from(new Set(flagged.map(r => r.topic)));
+  function jump(ref: string) {
+    search(''); setFilter(''); select('All clauses'); focus(ref);
+  }
+  return <section className="cr-report cr-card">
+    <div className="cr-overview">
+      <div className={'cr-meter ' + report.risk_level}><b>{report.risk_score}</b> / 100</div>
+      <div><div className="cr-eyebrow">Screening score</div>
+        <h2 ref={title} tabIndex={-1}>{report.risk_level} priority</h2>
+        <span>{report.risky_clauses} of {rows.length} sections flagged</span></div>
+      <div className="cr-counts">{levels.map((level,i) => <button type="button" key={level}
+        onClick={() => {select('All clauses'); setFilter(level); search(''); focus('');}}>
+        <strong className={level}>{counts[i]}</strong>{level}</button>)}</div>
     </div>
-  );
-};
+    <div className="cr-tabs">{tabs.map(t => <button key={t} aria-pressed={tab === t}
+      onClick={() => {select(t); focus(''); setFilter(''); search('');}}>{t}</button>)}</div>
+    {tab === 'Overview' && <>
+      {report.data.findings.map((f, i) => <article className={'cr-finding ' + f.level} key={i}>
+        <span className="cr-pill">{f.level} priority</span>
+        <h3>{f.message}</h3><p>{f.action}</p>
+        {f.calculation && <details><summary>Calculation assumptions</summary><ul>
+          {f.calculation.assumptions.map(a => <li key={a}>{a}</li>)}</ul></details>}
+        <div className="cr-refs">Evidence {f.references.map(ref =>
+          <button onClick={() => jump(ref)} key={ref}>§ {ref}</button>)}</div>
+      </article>)}
+      {!report.data.findings.length && <p>{report.summary}</p>}
+      <h3>Contract coverage</h3>
+      <div className="cr-coverage">
+        {report.key_clauses_found.map(k => <span key={k}><Icon icon={faCheck}/> {k}</span>)}
+        {report.missing_clauses.map(k => <span key={k} className="medium">Check for {k}</span>)}
+      </div>
+      {!!report.suggestions.length && <details><summary>Review checklist</summary>
+        <ul>{report.suggestions.map(s => <li key={s}>{s}</li>)}</ul></details>}
+    </>}
+    {tab === 'All clauses' && <div className="cr-search">
+      <input aria-label="Search clauses" placeholder="Search clauses or topics" type="search" value={query}
+        onChange={e => search(e.target.value)}/>
+      <select aria-label="Priority" value={filter} onChange={e => setFilter(e.target.value)}>
+        <option value="">All priorities</option>{levels.map(l => <option key={l} value={l}>{l}</option>)}
+      </select></div>}
+    {tab !== 'Overview' && (tab === 'All clauses' ? !visible.length : !flagged.length) &&
+      <p>{tab === 'All clauses' ? 'No matching clauses.' : 'No sections were flagged. Verify the complete document.'}</p>}
+    {tab !== 'Overview' && (tab === 'By topic' ? topics : ['']).map(topic =>
+      <div key={topic}>{topic && <h3>{topic}</h3>}
+        {(tab === 'All clauses' ? visible : flagged).filter(r => !topic || r.topic === topic).map(r =>
+          <article key={r.reference} id={'cr-' + r.reference} tabIndex={-1} className="cr-row">
+            <div><span className={'cr-pill ' + r.final_risk_level}>{r.final_risk_level}</span>
+              <b>§ {r.reference}</b> · {r.topic}</div>
+            {r.indian_risks.map((note,i) => <p key={i}>{note}</p>)}
+            {r.evidence && <blockquote>Potentially unfair term · “{r.evidence}”</blockquote>}
+            {tab === 'All clauses' ? <p className="cr-text">{r.clause_text}</p> :
+              <button className="cr-link" onClick={() => jump(r.reference)}>Read clause <Icon icon={faArrowRight}/></button>}
+          </article>)}</div>)}
+    <div className="cr-note"><Icon icon={faCircleInfo}/> Jury AI {report.data.engine} · The model screens for potentially unfair online terms.
+      Rules also check for conflicts and unusual obligations. Scores indicate review priority. Verify the full agreement.</div>
+  </section>;
+}
 
-export default ContractReviewPage;
+export default function ContractReviewPage() {
+  const [text, setText] = useState('');
+  const [file, setFile] = useState<File>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<ContractAnalyzeResponse>();
+  const [enabled, setEnabled] = useState(true);
+  const [drag, setDrag] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(apiBaseUrl + '/auth/settings', { signal: controller.signal })
+      .then(r => r.json()).then(v => setEnabled((v?.data || v)?.documentAnalysisEnabled !== false))
+      .catch(() => {}); // The authenticated endpoint also enforces availability.
+    return () => controller.abort();
+  }, []);
+  function changeFile(f?: File) {
+    if (busy || !enabled) return;
+    setResult(undefined); setError(''); setFile(undefined);
+    if (picker.current) picker.current.value = '';
+    if (!f) return;
+    if (!/\.(pdf|docx|txt|md)$/i.test(f.name) || !f.size || f.size > 10485760) {
+      setError('Choose a non-empty PDF, DOCX, TXT or Markdown file up to 10 MB.'); return;
+    }
+    setFile(f);
+  }
+  async function analyze() {
+    if (busy || !enabled || !(text.trim() || file)) return;
+    setError(''); setResult(undefined); setBusy(true);
+    try { setResult(await contractReviewService.analyzeContract(text, file)); }
+    catch (e) { setError(e instanceof Error ? e.message : 'The review could not be completed.'); }
+    finally { setBusy(false); }
+  }
+  return <div className="cr-work">
+    <header><div className="cr-wrap cr-bar"><Link to="/" className="cr-brand"><Icon icon={faScaleBalanced}/> Jury AI</Link>
+      <nav><Link to="/"><Icon icon={faHouse}/> Home</Link><Link to="/chat"><Icon icon={faCommentDots}/> AI Chat</Link></nav>
+    </div></header>
+    <main className="cr-wrap">
+      <div className="cr-heading"><div className="cr-eyebrow">Document analysis</div>
+        <h1>Contract review</h1>
+        <p>Find obligations, hidden costs and terms worth a closer look.</p></div>
+      <div className="cr-layout">
+        <section className="cr-card cr-editor">
+          <div className="cr-between"><h2>Your document</h2>
+            <button disabled={!enabled || busy} className="cr-link" onClick={() => {
+              changeFile(); setText(text || file ? '' : example);
+            }}>{text || file ? 'Clear' : 'Try an example'}</button></div>
+          <input hidden ref={picker} type="file" accept=".pdf,.docx,.txt,.md" aria-label="Upload contract"
+            disabled={busy || !enabled} onChange={e => changeFile(e.target.files?.[0])}/>
+          <button className={'cr-drop' + (drag ? ' dragging' : '')} disabled={busy || !enabled}
+            onClick={() => file ? changeFile() : picker.current?.click()}
+            onDragOver={e => {e.preventDefault(); setDrag(true);}} onDragLeave={() => setDrag(false)}
+            onDrop={e => {e.preventDefault(); setDrag(false); changeFile(e.dataTransfer.files[0]);}}>
+            <Icon icon={file ? faFileLines : faArrowUpFromBracket}/>
+            <span><strong>{file ? file.name : 'Drop a file or browse'}</strong>
+            <small>{file ? 'Remove file' : 'PDF, DOCX, TXT or MD · Up to 10 MB'}</small></span>{file && <Icon icon={faXmark}/>}
+          </button>
+          <div className="cr-between"><label htmlFor="cr-input">{file ? 'Additional text (optional)' : 'Or paste contract text'}</label>
+            <small>{text.length.toLocaleString()} characters</small></div>
+          <textarea id="cr-input" disabled={busy || !enabled} value={text} rows={6} maxLength={250000}
+            placeholder="Paste your agreement or a specific clause here…"
+            onChange={e => {setText(e.target.value); setResult(undefined); setError('');}}/>
+          {(!enabled || error) && <p role="alert">{!enabled ? 'Contract review is disabled by the administrator.' : error}</p>}
+          <button className="cr-run" disabled={!enabled || busy || !(text.trim() || file)} onClick={analyze}>
+            {busy ? 'Reviewing document…' : 'Analyze contract'} <Icon icon={faArrowRight}/></button>
+        </section>
+        <aside className="cr-card cr-guide">
+          <svg aria-hidden="true" viewBox="0 0 360 154" fill="none">
+            <g stroke="#70ccbc" opacity=".23"><circle cx="180" cy="83" r="125"/><circle cx="180" cy="83" r="98"/><circle cx="180" cy="83" r="72"/></g>
+            <g transform="rotate(-12 155 89)"><rect x="112" y="28" width="95" height="122" rx="7" fill="#77b6af"/></g>
+            <g transform="rotate(7 179 68)"><rect x="135" y="18" width="95" height="127" rx="7" fill="#fffdf3"/>
+              <path stroke="#23464a" strokeWidth="5" d="M150 38h38"/><path stroke="#bed0cd" strokeWidth="3" d="M150 52h65M150 61h59M150 91h65M150 100h49M150 109h65M150 118h30"/>
+              <rect x="149" y="70" width="67" height="11" fill="#ffdb8d"/></g>
+            <path stroke="#91e0cd" strokeLinecap="round" strokeWidth="12" d="M235 111l29 27"/>
+            <circle cx="216" cy="91" r="30" fill="#b8f7ec" fillOpacity=".4" stroke="#133f42" strokeWidth="9"/>
+            <circle cx="216" cy="91" r="30" stroke="#99e1cf" strokeWidth="5"/>
+          </svg>
+          <h2>What you’ll get</h2>
+          {[[faListCheck,'Review priorities','See which sections deserve attention first.'],
+            [faMagnifyingGlass,'Linked evidence','Trace fees and deadlines to the original wording.'],
+            [faLayerGroup,'Clause breakdown','Explore topics, exceptions and missing terms.']].map(([icon,title,copy]) =>
+              <div className="cr-benefit" key={String(title)}><Icon icon={icon as typeof faListCheck}/>
+                <div><strong>{String(title)}</strong><p>{String(copy)}</p></div></div>)}
+        </aside>
+      </div>
+      <div className="cr-note"><Icon icon={faCircleInfo}/> This pilot assists human review. Use documents you’re authorized to share.</div>
+      {result && <ReviewReport report={result}/>}
+    </main>
+  </div>;
+}

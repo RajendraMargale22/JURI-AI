@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 import main
 import middlewares.security as security_middleware
 from routes.contract_review import compute_final_risk_score
-from services import runtime_state
 
 
 client = TestClient(main.app)
@@ -28,7 +27,6 @@ def post_analyze(*, data=None, files=None):
 
 
 def test_analyze_rejects_empty_request():
-    runtime_state.legacy_analyzer = None
     response = post_analyze(files={})
 
     assert response.status_code == 400
@@ -37,13 +35,11 @@ def test_analyze_rejects_empty_request():
 
 
 def test_analyze_requires_api_key():
-    runtime_state.legacy_analyzer = None
     response = client.post("/contract-review/analyze", data={"contract_text": "test"})
     assert response.status_code == 401
 
 
 def test_analyze_rate_limit_enforced():
-    runtime_state.legacy_analyzer = None
     original_max = security_middleware._RATE_LIMIT_MAX_REQUESTS
     original_window = security_middleware._RATE_LIMIT_WINDOW_SEC
     try:
@@ -65,7 +61,6 @@ def test_analyze_rate_limit_enforced():
 
 
 def test_analyze_with_text_returns_clause_level_details_and_merged_risk():
-    runtime_state.legacy_analyzer = None
     contract_text = (
         "1. Parties: this agreement is between Alpha and Beta.\n"
         "2. Payment due in USD.\n"
@@ -79,7 +74,7 @@ def test_analyze_with_text_returns_clause_level_details_and_merged_risk():
     payload = response.json()
 
     assert payload["success"] is True
-    assert payload["source"] == "native"
+    assert payload["source"] == "ml"
     assert payload["clauses_analyzed"] >= 3
     assert payload["risky_clauses"] >= 1
     assert len(payload["clause_results"]) >= 1
@@ -94,7 +89,6 @@ def test_analyze_with_text_returns_clause_level_details_and_merged_risk():
 
 
 def test_analyze_with_txt_file_upload_is_processed():
-    runtime_state.legacy_analyzer = None
 
     file_content = (
         "1. This agreement has confidentiality clause.\n"
@@ -106,49 +100,11 @@ def test_analyze_with_txt_file_upload_is_processed():
 
     assert response.status_code == 200
     payload = response.json()
-    assert payload["source"] == "native"
+    assert payload["source"] == "ml"
     assert payload["clauses_analyzed"] >= 1
 
 
-def test_legacy_analyzer_path_is_used_when_available():
-    def fake_legacy(_text: str):
-        return {
-            "summary": "legacy ok",
-            "document_type": "contract",
-            "risk_level": "medium",
-            "risk_score": 55,
-            "key_clauses_found": ["Parties"],
-            "missing_clauses": ["Liability"],
-            "suggestions": ["Add liability cap"],
-            "clauses_analyzed": 1,
-            "risky_clauses": 1,
-            "clause_results": [
-                {
-                    "clause_text": "legacy clause",
-                    "ml_risk_level": "medium",
-                    "ml_confidence": 0.9,
-                    "ml_source": "heuristic",
-                    "indian_risks": ["Medium Risk: test"],
-                    "final_risk_level": "medium",
-                }
-            ],
-        }
-
-    runtime_state.legacy_analyzer = fake_legacy
-
-    response = post_analyze(data={"contract_text": "Any contract text"})
-
-    assert response.status_code == 200
-    payload = response.json()
-    assert payload["source"] == "legacy"
-    assert payload["summary"] == "legacy ok"
-    assert payload["clauses_analyzed"] == 1
-
-    runtime_state.legacy_analyzer = None
-
-
 def test_regression_safe_vs_risky_contract_risk_bands():
-    runtime_state.legacy_analyzer = None
 
     safe_contract = (
         "1. Either party may terminate by giving 30 days written notice.\n"
@@ -183,7 +139,6 @@ def test_regression_safe_vs_risky_contract_risk_bands():
 
 
 def test_employment_one_sided_clauses_not_low_risk():
-    runtime_state.legacy_analyzer = None
 
     employment_text = (
         "The Company reserves the right to change duties at its sole discretion without prior notice.\n"
@@ -206,7 +161,6 @@ def test_employment_one_sided_clauses_not_low_risk():
 
 
 def test_franchise_goodwill_and_exit_fee_detected_and_score_not_saturated():
-    runtime_state.legacy_analyzer = None
 
     franchise_text = (
         "Franchisee shall pay an early termination fee of INR 500000 if it exits before term. "
@@ -266,7 +220,6 @@ def test_compute_final_risk_score_clause_override_for_high_count():
 
 
 def test_spa_ma_specific_risks_are_detected_and_overall_high():
-    runtime_state.legacy_analyzer = None
 
     spa_text = (
         "1. Material Adverse Change means any event as determined solely by the Buyer.\n"
@@ -310,7 +263,6 @@ def test_spa_ma_specific_risks_are_detected_and_overall_high():
 
 
 def test_clause_results_count_matches_clauses_analyzed_no_truncation():
-    runtime_state.legacy_analyzer = None
     # Ensure API does not truncate clause_results and create summary/stats mismatches.
     long_text = "\n".join(
         [f"{i}. Standard operational clause with no major risk indicators." for i in range(1, 62)]
@@ -334,7 +286,6 @@ def test_clause_results_count_matches_clauses_analyzed_no_truncation():
 
 
 def test_partnership_asymmetry_rules_detect_key_high_risks():
-    runtime_state.legacy_analyzer = None
 
     partnership_text = (
         "1. Partner 1 shall be entitled to dissolve the partnership at any time without notice and without assigning any reason.\n"
@@ -378,45 +329,7 @@ def test_partnership_asymmetry_rules_detect_key_high_risks():
     assert 84 <= payload["risk_score"] <= 92
 
 
-def test_legacy_output_overlap_between_key_and_missing_is_reconciled():
-    def fake_legacy(_text: str):
-        return {
-            "summary": "legacy overlap",
-            "document_type": "contract",
-            "risk_level": "medium",
-            "risk_score": 50,
-            "key_clauses_found": ["Termination", "Payment Terms"],
-            "missing_clauses": ["Termination", "Liability"],
-            "suggestions": ["review"],
-            "clauses_analyzed": 1,
-            "risky_clauses": 0,
-            "clause_results": [
-                {
-                    "clause_text": "legacy clause",
-                    "ml_risk_level": "low",
-                    "ml_confidence": 0.8,
-                    "ml_source": "heuristic",
-                    "indian_risks": [],
-                    "final_risk_level": "low",
-                }
-            ],
-        }
-
-    runtime_state.legacy_analyzer = fake_legacy
-
-    response = post_analyze(data={"contract_text": "Any contract text"})
-    assert response.status_code == 200
-    payload = response.json()
-
-    lowered_keys = {item.lower() for item in payload["key_clauses_found"]}
-    lowered_missing = {item.lower() for item in payload["missing_clauses"]}
-    assert "termination" not in lowered_keys.intersection(lowered_missing)
-
-    runtime_state.legacy_analyzer = None
-
-
 def test_native_summary_understatement_gets_consistency_suggestion():
-    runtime_state.legacy_analyzer = None
 
     risky_contract = (
         "1. The Company may terminate immediately at sole discretion without notice.\n"

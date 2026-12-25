@@ -1,4 +1,2 @@
-from fastapi import FastAPI
-app = FastAPI()
-@app.get("/health")
-def root(): return "hello"
+"""Compatible entry point for servers configured with app:app."""
+from main import app

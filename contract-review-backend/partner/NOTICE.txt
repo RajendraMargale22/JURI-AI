@@ -1,0 +1,23 @@
+Jury AI contract review V2.1 • evaluation build
+
+Contract Understanding Atticus Dataset (CUAD) v1, The Atticus Project
+Dan Hendrycks, Collin Burns, Anya Chen, and Spencer Ball.
+CUAD, An Expert-Annotated NLP Dataset for Legal Contract Review (2021).
+https://www.atticusprojectai.org/cuad/
+https://huggingface.co/datasets/theatticusproject/cuad/tree/a3c393f5d103fd0c516374e4fdff676c8176dcb1
+Dataset license CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Changes include filtering, normalization, deduplication, grouping into twelve families,
+feature hashing and training a new topic classifier. No raw CUAD text is bundled.
+
+UNFAIR-ToS from LexGLUE, Ilias Chalkidis et al. (2022)
+https://huggingface.co/datasets/coastalcph/lex_glue/tree/c23fdff1a6bf74e0e1a71cb86f1e781d37da888c/unfair_tos
+https://aclanthology.org/2022.acl-long.297/
+Marco Lippi et al. (2019), CLAUDETTE, an automated detector of potentially
+unfair clauses in online terms of service. https://arxiv.org/abs/1805.01217
+LexGLUE dataset card lists CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Changes include removing normalized duplicates, merging marked categories into a
+binary screening target, hashing features and training a calibrated linear SVM.
+No source agreements are included.
+
+Third-party attribution does not imply endorsement. Third-party licenses remain
+applicable. This package does not include customer files or the original CUAD corpus.

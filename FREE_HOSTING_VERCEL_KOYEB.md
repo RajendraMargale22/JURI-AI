@@ -90,7 +90,6 @@ Environment variables:
 - `CONTRACT_REVIEW_API_KEYS=<comma-separated-keys>`
 - `RATE_LIMIT_WINDOW_SECONDS=60`
 - `RATE_LIMIT_MAX_REQUESTS=60`
-- `USE_LEGACY_CONTRACT_REVIEW=false`
 
 Health check path: `/health`
 

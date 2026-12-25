@@ -626,9 +626,6 @@ def check_indemnity(clause_text: str) -> Optional[str]:
     ]):
         return None
     text_lower = clause_text.lower()
-    if ("each party" in text_lower or "mutual" in text_lower) \
-            and "direct losses" in text_lower:
-        return None
     negated_cap_patterns = [
         r"without\s+(any\s+)?cap", r"no\s+(liability\s+)?cap",
         r"unlimited\s+liability", r"without\s+(any\s+)?limit",
@@ -637,9 +634,13 @@ def check_indemnity(clause_text: str) -> Optional[str]:
         return "High Risk: No liability cap — unlimited indemnity exposure"
     if "unconditional" in text_lower or "irrevocable" in text_lower:
         return "High Risk: Indemnity language is unconditional/irrevocable"
-    if not re.search(r"\blimit\b|\bcap\b", text_lower):
+    if ("each party" in text_lower or "mutual" in text_lower) \
+            and "direct losses" in text_lower:
+        return None
+    # A separate section can supply the ceiling. Reserve "high" for explicit exposure.
+    if not re.search(r"\b(?:limit(?:ed|ation)?|cap(?:ped)?|shall not exceed)\b", text_lower):
         if _contains_any(clause_text, ["indemnity", "hold harmless"]):
-            return "High Risk: No liability cap mentioned — may be legally risky"
+            return "Medium Risk: Check whether the agreement's liability limit covers this indemnity"
     return None
 
 
@@ -725,15 +726,12 @@ def check_limit_liability(clause_text: str) -> Optional[str]:
     ]):
         return None
     text_lower = clause_text.lower()
-    match = re.search(r"\b(\d+)%\b", text_lower)
+    match = re.search(r"\b(\d{1,6})%", text_lower)
     if match and int(match.group(1)) > 100:
-        return "High Risk: Liability cap exceeds 100% — likely invalid"
+        return "Medium Risk: Check the basis and scope of the percentage liability limit"
     amount = _extract_inr_amount(text_lower)
-    if amount is not None:
-        if amount <= 50_000:
-            return "High Risk: Liability cap extremely low — likely unconscionable"
-        if amount <= 5_00_000:
-            return "High Risk: Liability cap disproportionately low for a commercial contract"
+    if amount is not None and amount <= 5_00_000:
+        return "Medium Risk: Compare the liability limit with the contract value and potential losses"
     return None
 
 

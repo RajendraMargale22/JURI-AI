@@ -1,28 +1,25 @@
 # Contract Review Backend
 
-This is an isolated backend for the **second feature: Contract Review (Document Analysis)**.
+## V2 pilot
 
-It is intentionally separated from [chatbot-backend](../chatbot-backend) so both features can evolve independently without code collisions.
+The default engine loads the bundled CPU models from `jury_v2/model` at startup. See the [model evaluation](partner/README.md), [training instructions](training/README.md) and [notices](partner/NOTICE.txt). No separate model download is needed for inference. Install the current requirements and restart the service after upgrading. Health reports `data.engine` and analysis returns `source=ml`, per-clause topics and `data.findings` with section references.
+
+The only runtime engine is Jury AI V2.1. It loads two numeric classifiers with pickle disabled and validates their shapes and values at startup. Historical model paths and engine switches are ignored. Missing artifacts stop startup. The API retains authentication and regional checks. The standalone partner package has separate scoring.
 
 ## Structure
 
-- `main.py` - FastAPI app bootstrap
-- `routes/contract_review.py` - analysis endpoints
-- `services/document_parser.py` - file parsing (PDF/DOCX/TXT)
-- `services/review_engine.py` - native contract-level risk engine
-- `services/clause_extraction.py` - clause splitting logic
-- `services/indian_rules.py` - Indian legal rule checks (friend code adapted)
-- `services/ml_classifier.py` - optional ML clause classifier (fallback heuristic if ML deps absent)
-- `services/legacy_adapter.py` - optional adapter for `copy_of_contract_review.py`
-- `middlewares/exception_handlers.py` - global exception handling
-- `models/schemas.py` - response models
-- `legacy/copy_of_contract_review.py` - place your existing single-file logic here
+- main.py starts FastAPI and loads the models.
+- routes/contract_review.py handles uploads, text and the authenticated review response.
+- jury_v2 contains the topic classifier, consumer-term detector and cross-section checks.
+- services/document_parser.py reads PDF, DOCX, Markdown and text.
+- services/indian_rules_enhanced.py adds regional checks and scoring to the web app.
+- models/schemas.py defines the API responses.
 
 ## Run
 
 ```bash
-cd /home/aditya/Downloads/JURY-AI-main/contract-review-backend
-/home/aditya/Downloads/JURY-AI-main/.venv/bin/pip install -r requirements.txt
+cd contract-review-backend
+python -m pip install -r requirements.lock.txt
 chmod +x start.sh
 ./start.sh
 ```
@@ -36,21 +33,21 @@ Service URL: `http://localhost:8001`
 Run syntax checks for core files:
 
 ```bash
-cd /home/aditya/Downloads/JURY-AI-main/contract-review-backend
+cd contract-review-backend
 make compile
 ```
 
 Run evaluation on labeled dataset (sample included):
 
 ```bash
-cd /home/aditya/Downloads/JURY-AI-main/contract-review-backend
+cd contract-review-backend
 make eval
 ```
 
 Generate and evaluate a larger 120-case dataset:
 
 ```bash
-cd /home/aditya/Downloads/JURY-AI-main/contract-review-backend
+cd contract-review-backend
 make eval-large
 ```
 
@@ -74,46 +71,3 @@ make eval DATASET=scripts/my_eval_dataset.json REPORT=scripts/my_eval_report.jso
   - file field `file` (optional)
   - one of them is required
   - returns contract-level risk + clause-level analysis (`clause_results`)
-
-## ML primary classifier
-
-Clause classification now runs in ML-first mode when a trained model is available. If the ML model is missing or fails to load, the service falls back to the current native architecture (heuristics + Indian rules + native risk engine).
-
-To enable a trained model, point `CONTRACT_REVIEW_MODEL_PATH` at a directory containing either a Hugging Face model or a saved sklearn pipeline (`sklearn_pipeline.joblib`).
-
-For CPU-only training on this machine, use the sklearn training script:
-
-```bash
-python scripts/train_risk_classifier_sklearn.py --dataset data/kaggle/all_reshaped_clauses.csv --label-map scripts/risk_label_map.legal_contract.json --output-dir models/risk_classifier_sklearn
-```
-
-To enable transformer-based clause classification on a machine with GPU/fast model access:
-
-1. Install optional deps:
-  - `/home/aditya/Downloads/JURY-AI-main/.venv/bin/pip install torch==2.4.1 --index-url https://download.pytorch.org/whl/cpu`
-  - `/home/aditya/Downloads/JURY-AI-main/.venv/bin/pip install transformers==4.44.2 tokenizers==0.19.1 safetensors==0.4.5`
-2. Optionally set env vars:
-    - `CONTRACT_REVIEW_MODEL_NAME` (default: `nlpaueb/legal-bert-base-uncased`)
-    - `CONTRACT_REVIEW_MODEL_PATH` (local fine-tuned model directory; overrides model name)
-  - `USE_LEGACY_CONTRACT_REVIEW` (default: `false`; set to `true` only for legacy adapter fallback)
-
-Training instructions are available in [TRAINING.md](TRAINING.md).
-
-## Legacy migration
-
-If your old code is in `copy_of_contract_review.py`, place it in `legacy/` with:
-
-```python
-def analyze_contract(text: str) -> dict:
-    return {
-        "summary": "...",
-        "document_type": "contract",
-        "risk_level": "low|medium|high",
-        "risk_score": 0,
-        "key_clauses_found": [],
-        "missing_clauses": [],
-        "suggestions": []
-    }
-```
-
-The backend will auto-load it and use it before falling back to the native engine.
