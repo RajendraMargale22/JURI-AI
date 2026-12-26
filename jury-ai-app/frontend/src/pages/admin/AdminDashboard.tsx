@@ -12,7 +12,7 @@ import './AdminStyles.css';
 const AdminDashboard: React.FC = () => {
   const { user } = useAuth();
   const location = useLocation();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => window.innerWidth < 820);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [recentActivity, setRecentActivity] = useState<Array<{ type: string; description: string; timestamp: string }>>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -34,7 +34,7 @@ const AdminDashboard: React.FC = () => {
 
   const getPageTitle = () => {
     const currentPath = location.pathname;
-    const menuItem = menuItems.find(item => 
+    const menuItem = menuItems.find(item =>
       item.exact ? currentPath === item.path : currentPath.startsWith(item.path)
     );
     return menuItem?.label || 'Dashboard';
@@ -65,20 +65,20 @@ const AdminDashboard: React.FC = () => {
   };
 
   return (
-    <div className="d-flex vh-100" style={{ background: 'linear-gradient(135deg, #0b1220 0%, #0f172a 100%)' }}>
+    <div className="admin-space d-flex vh-100" style={{ background: 'linear-gradient(135deg, var(--paper) 0%, var(--paper) 100%)' }}>
       {/* Sidebar */}
-      <nav className={`text-white ${sidebarCollapsed ? 'collapsed-sidebar' : 'sidebar'}`} style={{ 
-        background: 'rgba(255, 255, 255, 0.02)',
-        borderRight: '1px solid rgba(255, 255, 255, 0.06)',
+      <nav className={`text-white ${sidebarCollapsed ? 'collapsed-sidebar' : 'sidebar'}`} style={{
+        background: '#fff',
+        borderRight: '1px solid var(--line)',
         backdropFilter: 'blur(10px)'
       }}>
-        <div className="sidebar-header p-3" style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.06)' }}>
+        <div className="sidebar-header p-3" style={{ borderBottom: '1px solid var(--line)' }}>
           <Link to="/admin" className="text-decoration-none text-white">
             <div className="d-flex align-items-center">
               <i className="fas fa-balance-scale fs-3 me-2"></i>
               <div className={sidebarCollapsed ? 'd-none' : ''}>
                 <h5 className="mb-0">Jury AI Admin</h5>
-                <small className="text-muted">Control Panel</small>
+                <small>Administration</small>
               </div>
             </div>
           </Link>
@@ -89,15 +89,18 @@ const AdminDashboard: React.FC = () => {
             {menuItems.map((item) => (
               <li key={item.path} className="nav-item">
                 <Link
+                  aria-label={item.label} title={item.label}
+                  aria-current={isActiveRoute(item.path,item.exact)?'page':undefined}
+                  onClick={()=>{if(window.innerWidth<820) setSidebarCollapsed(true);}}
                   to={item.path}
                   className={`nav-link text-white d-flex align-items-center px-3 py-2`}
-                  style={{ 
+                  style={{
                     transition: 'all 0.3s',
-                    background: isActiveRoute(item.path, item.exact) 
-                      ? 'linear-gradient(135deg, rgba(93, 208, 255, 0.2), rgba(124, 93, 255, 0.2))' 
+                    background: isActiveRoute(item.path, item.exact)
+                      ? 'linear-gradient(135deg, #daeae5, #daeae5)'
                       : 'transparent',
-                    borderLeft: isActiveRoute(item.path, item.exact) 
-                      ? '3px solid #5dd0ff' 
+                    borderLeft: isActiveRoute(item.path, item.exact)
+                      ? '3px solid #086b5e'
                       : '3px solid transparent',
                     borderRadius: '0 8px 8px 0'
                   }}
@@ -110,7 +113,7 @@ const AdminDashboard: React.FC = () => {
           </ul>
         </div>
 
-        <div className="sidebar-footer p-3" style={{ borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}>
+        <div className="sidebar-footer p-3" style={{ borderTop: '1px solid var(--line)' }}>
           <Link
             to="/"
             className="nav-link text-white d-flex align-items-center px-0 py-2"
@@ -126,9 +129,9 @@ const AdminDashboard: React.FC = () => {
       {/* Main Content */}
       <main className="flex-grow-1 d-flex flex-column overflow-hidden">
         {/* Header */}
-        <header className="px-4 py-3" style={{ 
-          background: 'rgba(255, 255, 255, 0.02)',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+        <header className="px-4 py-3" style={{
+          background: '#fff',
+          borderBottom: '1px solid var(--line)',
           backdropFilter: 'blur(10px)'
         }}>
           <div className="d-flex justify-content-between align-items-center">
@@ -136,18 +139,18 @@ const AdminDashboard: React.FC = () => {
               <button
                 className="btn me-3"
                 style={{
-                  background: 'rgba(93, 208, 255, 0.1)',
-                  border: '1px solid rgba(93, 208, 255, 0.3)',
-                  color: '#5dd0ff'
+                  background: '#edf6f3',
+                  border: '1px solid #daeae5',
+                  color: '#086b5e'
                 }}
                 onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-                title="Toggle Sidebar"
+                title="Toggle Sidebar" aria-expanded={!sidebarCollapsed}
               >
                 <i className="fas fa-bars"></i>
               </button>
-              <h2 className="mb-0" style={{ color: 'rgba(255, 255, 255, 0.95)' }}>{getPageTitle()}</h2>
+              <h2 className="mb-0" style={{ color: 'var(--ink)' }}>{getPageTitle()}</h2>
             </div>
-            
+
             <div className="d-flex align-items-center">
               <div className="me-3" style={{ position: 'relative' }}>
                 <button
@@ -160,9 +163,9 @@ const AdminDashboard: React.FC = () => {
                     }
                   }}
                   title="Notifications"
-                  style={{ color: 'rgba(255, 255, 255, 0.7)' }}
+                  style={{ color: 'var(--muted)' }}
                 >
-                  <i className="fas fa-bell ms-1" style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: '1.2rem' }}></i>
+                  <i className="fas fa-bell ms-1" style={{ color: 'var(--muted)', fontSize: '1.2rem' }}></i>
                 </button>
                 {unreadCount > 0 && (
                   <span className="badge" style={{
@@ -182,27 +185,27 @@ const AdminDashboard: React.FC = () => {
                       position: 'absolute',
                       right: 0,
                       top: 'calc(100% + 10px)',
-                      width: '320px',
+                      width: 'min(320px, calc(100vw - 65px))',
                       maxHeight: '360px',
                       overflowY: 'auto',
                       zIndex: 2000,
-                      background: 'rgba(15, 23, 42, 0.98)',
-                      border: '1px solid rgba(93, 208, 255, 0.25)',
+                      background: '#fff',
+                      border: '1px solid #daeae5',
                       borderRadius: '10px',
-                      boxShadow: '0 10px 30px rgba(0,0,0,0.35)'
+                      boxShadow: '0 10px 30px rgba(15,47,51,0.12)'
                     }}
                   >
-                    <div style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.08)', color: '#e2e8f0', fontWeight: 600 }}>
+                    <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--line)', color: 'var(--ink)', fontWeight: 600 }}>
                       Notifications
                     </div>
                     {recentActivity.length === 0 ? (
-                      <div style={{ padding: '12px', color: 'rgba(255,255,255,0.6)' }}>No notifications yet.</div>
+                      <div style={{ padding: '12px', color: 'var(--muted)' }}>No notifications yet.</div>
                     ) : (
                       recentActivity.slice(0, 10).map((item, index) => (
-                        <div key={`${item.timestamp}-${index}`} style={{ padding: '10px 12px', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+                        <div key={`${item.timestamp}-${index}`} style={{ padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>
                           <div style={{ color: '#f8fafc', fontSize: '0.9rem', fontWeight: 600 }}>{item.type}</div>
-                          <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.82rem' }}>{item.description}</div>
-                          <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.75rem', marginTop: 4 }}>
+                          <div style={{ color: 'var(--muted)', fontSize: '0.82rem' }}>{item.description}</div>
+                          <div style={{ color: 'var(--muted)', fontSize: '0.75rem', marginTop: 4 }}>
                             {new Date(item.timestamp).toLocaleString()}
                           </div>
                         </div>
@@ -213,21 +216,21 @@ const AdminDashboard: React.FC = () => {
               </div>
               <div className="d-flex align-items-center">
                 <div className="text-white rounded-circle d-flex align-items-center justify-content-center me-2"
-                     style={{ 
-                       width: '36px', 
+                     style={{
+                       width: '36px',
                        height: '36px',
-                       background: 'linear-gradient(135deg, #5dd0ff, #7c5dff)'
+                       background: 'linear-gradient(135deg, #086b5e, #135655)'
                      }}>
                   <i className="fas fa-user"></i>
                 </div>
-                <span style={{ color: 'rgba(255, 255, 255, 0.9)' }}>{user?.name}</span>
+                <span style={{ color: 'var(--ink)' }}>{user?.name}</span>
               </div>
             </div>
           </div>
         </header>
 
         {/* Content Area */}
-        <div className="flex-grow-1 overflow-auto p-4">
+        <div className="admin-content flex-grow-1 overflow-auto p-4">
           <Routes>
             <Route path="/" element={<AdminDashboardHome />} />
             <Route path="/users" element={<AdminUsers />} />
@@ -238,19 +241,6 @@ const AdminDashboard: React.FC = () => {
         </div>
       </main>
 
-      <style>{`
-        .sidebar {
-          width: 250px;
-          transition: all 0.3s;
-        }
-        .collapsed-sidebar {
-          width: 70px;
-          transition: all 0.3s;
-        }
-        .nav-link:hover {
-          background: rgba(93, 208, 255, 0.15) !important;
-        }
-      `}</style>
     </div>
   );
 };

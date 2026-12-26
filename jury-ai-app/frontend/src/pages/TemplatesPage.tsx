@@ -1,6 +1,7 @@
+import { useWorkspace } from '../contexts/Workspace';
 import { apiBaseUrl } from '../services/api';
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { templateService, Template as ApiTemplate } from '../services/templateService';
 import { toast } from 'react-toastify';
@@ -45,6 +46,8 @@ const DEFAULT_TEMPLATE_CATEGORIES: string[] = [
 
 const TemplatesPage: React.FC = () => {
   const { user } = useAuth();
+  const workspace = useWorkspace();
+  const navigate = useNavigate();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
@@ -58,6 +61,7 @@ const TemplatesPage: React.FC = () => {
   const [isUploading, setIsUploading] = useState(false);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [isLoadingTemplates, setIsLoadingTemplates] = useState(true);
+  const queryId = useRef(0);
   const [templatesEnabled, setTemplatesEnabled] = useState(true);
   const [categories, setCategories] = useState<string[]>(DEFAULT_TEMPLATE_CATEGORIES);
 
@@ -67,9 +71,11 @@ const TemplatesPage: React.FC = () => {
 
   // Fetch templates from API
   useEffect(() => {
-    fetchTemplates();
-    fetchCategories();
+    const handle = window.setTimeout(fetchTemplates, searchTerm ? 240 : 0);
+    return () => { window.clearTimeout(handle); queryId.current++; };
   }, [selectedCategory, searchTerm, templatesEnabled]);
+
+  useEffect(()=>{ if(templatesEnabled) fetchCategories(); }, [templatesEnabled]);
 
   const fetchFeatureSettings = async () => {
     try {
@@ -84,6 +90,7 @@ const TemplatesPage: React.FC = () => {
   };
 
   const fetchTemplates = async () => {
+    const id=++queryId.current;
     if (!templatesEnabled) {
       setTemplates([]);
       setIsLoadingTemplates(false);
@@ -110,17 +117,18 @@ const TemplatesPage: React.FC = () => {
         downloads: t.downloads,
         lastUpdated: new Date(t.updatedAt),
         updatedAt: t.updatedAt,
-        preview: t.content ? t.content.substring(0, 200) + '...' : '',
+        preview: t.content || '',
         fileName: t.fileName,
         fileSize: t.fileSize
       }));
       
-      setTemplates(mappedTemplates);
+      if (queryId.current===id) setTemplates(mappedTemplates);
     } catch (error) {
+      if (queryId.current!==id) return;
       console.error('Error fetching templates:', error);
       toast.error('Failed to load templates');
     } finally {
-      setIsLoadingTemplates(false);
+      if (queryId.current===id) setIsLoadingTemplates(false);
     }
   };
 
@@ -207,7 +215,7 @@ const TemplatesPage: React.FC = () => {
 
   const canUploadTemplate = user && (user.role === 'admin' || user.role === 'lawyer');
 
-  const downloadTemplate = async (template: Template, format: 'pdf' | 'word') => {
+  const downloadTemplate = async (template: Template) => {
     if (!templatesEnabled) {
       toast.error('Template feature is currently disabled by admin settings');
       return;
@@ -240,11 +248,12 @@ const TemplatesPage: React.FC = () => {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      const safeFileName = (template.fileName || `${template.name}.${format === 'pdf' ? 'pdf' : 'docx'}`)
+      const extension = blob.type.includes('pdf') ? '.pdf' : blob.type.includes('wordprocessingml') ? '.docx' : blob.type.includes('msword') ? '.doc' : '';
+      const safeFileName = (template.fileName || template.name+extension)
         .replace(/[\r\n\\/]/g, '_');
       link.download = safeFileName;
       link.click();
-      window.URL.revokeObjectURL(url);
+      setTimeout(()=>window.URL.revokeObjectURL(url), 30000);
 
       toast.success('Template downloaded successfully!');
       
@@ -263,54 +272,18 @@ const TemplatesPage: React.FC = () => {
   const filteredTemplates = templates.filter(template => {
     const matchesCategory = selectedCategory === 'all' || template.category === selectedCategory;
     const matchesSearch = (template.name || template.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         template.description.toLowerCase().includes(searchTerm.toLowerCase());
+                         (template.description || '').toLowerCase().includes(searchTerm.toLowerCase());
     return matchesCategory && matchesSearch;
   });
 
   return (
-    <div className="templates-page-container">
-      {/* Header */}
-      <nav className="navbar navbar-dark templates-top-navbar" style={{ 
-        background: 'rgba(15, 23, 42, 0.95)',
-        backdropFilter: 'blur(10px)',
-        borderBottom: '1px solid rgba(93, 208, 255, 0.2)'
-      }}>
-        <div className="container-fluid">
-          <Link className="navbar-brand" to="/" style={{ 
-            color: '#f8fbff',
-            fontWeight: 700,
-            textShadow: '0 1px 10px rgba(93, 208, 255, 0.45)'
-          }}>
-            <i className="fas fa-balance-scale me-2" style={{ color: '#5dd0ff' }}></i>
-            Jury AI - Legal Templates
-          </Link>
-          <div className="d-flex align-items-center">
-            <Link to="/" className="btn btn-outline-light home-nav-btn me-2">
-              <i className="fas fa-house me-2"></i>
-              Home
-            </Link>
-            {user ? (
-              <>
-                <span className="text-light me-3">Welcome, <span style={{color: '#5dd0ff'}}>{user.name}</span></span>
-              </>
-            ) : (
-              <>
-                <Link to="/login" className="btn btn-outline-light me-2" style={{
-                  borderColor: 'rgba(93, 208, 255, 0.5)',
-                  color: '#5dd0ff'
-                }}>Login</Link>
-                <Link to="/register" className="btn" style={{
-                  background: 'linear-gradient(135deg, #5dd0ff, #7c5dff)',
-                  color: 'white',
-                  border: 'none'
-                }}>Register</Link>
-              </>
-            )}
-          </div>
-        </div>
-      </nav>
-
-      <div className="container-fluid py-4">
+    <div className="templates-page-container site-width j-page">
+      <div className="j-heading">
+        <div className="j-kicker">Document library</div>
+        <h1>Templates</h1>
+        <p>Find a starting point, preview the document and download a copy.</p>
+      </div>
+      <div>
         {!templatesEnabled && (
           <div className="alert alert-warning" role="alert">
             Template feature is currently disabled by admin settings.
@@ -332,7 +305,7 @@ const TemplatesPage: React.FC = () => {
                   <input
                     type="text"
                     className="form-control"
-                    placeholder="Search templates..."
+                    aria-label="Search templates" placeholder="Search templates..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                   />
@@ -340,7 +313,7 @@ const TemplatesPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="card mt-4">
+            <div className="card mt-3">
               <div className="card-header">
                 <h5 className="mb-0">
                   <i className="fas fa-filter me-2"></i>
@@ -350,7 +323,7 @@ const TemplatesPage: React.FC = () => {
               <div className="card-body p-2">
                 {categories.map((category) => (
                   <button
-                    key={category}
+                    key={category} aria-pressed={selectedCategory===category}
                     className={`category-btn ${
                       selectedCategory === category ? 'active' : ''
                     }`}
@@ -363,7 +336,7 @@ const TemplatesPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="card mt-4">
+            <div className="card mt-3">
               <div className="card-header">
                 <h5 className="mb-0">
                   <i className="fas fa-info-circle me-2"></i>
@@ -373,15 +346,15 @@ const TemplatesPage: React.FC = () => {
               <div className="card-body">
                 <p className="small mb-2">
                   <i className="fas fa-shield-alt text-success me-2"></i>
-                  All templates are legally reviewed
+                  Check each document before use
                 </p>
                 <p className="small mb-2">
                   <i className="fas fa-edit text-primary me-2"></i>
-                  Fully customizable
+                  Edit downloaded Word files
                 </p>
                 <p className="small mb-0">
                   <i className="fas fa-download text-info me-2"></i>
-                  Multiple formats available
+                  PDF and Word downloads
                 </p>
               </div>
             </div>
@@ -408,22 +381,19 @@ const TemplatesPage: React.FC = () => {
           {/* Main Content */}
           <div className="col-lg-9 templates-grid-container">
             <div className="d-flex justify-content-between align-items-center mb-4 templates-page-header">
-              <h1 className="templates-page-title">
-                <i className="fas fa-file-alt me-2"></i>
-                Legal Document Templates
-              </h1>
+              <h2 className="templates-page-title">{selectedCategory==='all' ? 'All templates' : selectedCategory}</h2>
               <span className="templates-count-badge">
-                {filteredTemplates.length} templates found
+                {filteredTemplates.length} template{filteredTemplates.length===1?'':'s'} found
               </span>
             </div>
 
             {/* Templates Grid */}
             {isLoadingTemplates ? (
               <div className="text-center py-5">
-                <div className="spinner-border" style={{color: '#5dd0ff'}} role="status">
+                <div className="spinner-border" style={{color: '#086b5e'}} role="status">
                   <span className="visually-hidden">Loading...</span>
                 </div>
-                <p className="mt-3" style={{color: 'rgba(255, 255, 255, 0.6)'}}>Loading templates...</p>
+                <p className="mt-3" style={{color: 'var(--muted)'}}>Loading templates...</p>
               </div>
             ) : (
               <div className="row g-4">
@@ -438,7 +408,7 @@ const TemplatesPage: React.FC = () => {
                       lastUpdated={template.lastUpdated || template.updatedAt}
                       onGenerateDocument={() => {
                         if (user) {
-                          downloadTemplate(template, 'pdf');
+                          downloadTemplate(template);
                         } else {
                           toast.info('Please login to generate documents');
                         }
@@ -484,7 +454,7 @@ const TemplatesPage: React.FC = () => {
                 </h5>
                 <button
                   type="button"
-                  className="btn-close"
+                  className="btn-close" aria-label="Close"
                   onClick={() => setSelectedTemplate(null)}
                 ></button>
               </div>
@@ -507,7 +477,7 @@ const TemplatesPage: React.FC = () => {
                   <strong>Preview:</strong>
                   <div className="border rounded p-3 mt-2 bg-light">
                     <pre style={{ whiteSpace: 'pre-wrap', fontSize: '14px' }}>
-                      {selectedTemplate.preview}
+                      {selectedTemplate.preview || 'Preview unavailable. Download a copy to inspect the document.'}
                     </pre>
                   </div>
                 </div>
@@ -522,21 +492,17 @@ const TemplatesPage: React.FC = () => {
                 </button>
                 {user ? (
                   <>
-                    <button
-                      type="button"
-                      className="btn btn-outline-primary"
-                      onClick={() => downloadTemplate(selectedTemplate, 'pdf')}
-                    >
-                      <i className="fas fa-file-pdf me-2"></i>
-                      Download PDF
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={() => downloadTemplate(selectedTemplate, 'word')}
-                    >
-                      <i className="fas fa-file-word me-2"></i>
-                      Download Word
+                    {selectedTemplate.preview?.trim() && <button type="button" className="btn btn-outline-primary"
+                      onClick={()=>{
+                        if ((workspace.file || workspace.text) && !window.confirm('Replace the current review with this template text?')) return;
+                        workspace.setFile(undefined);
+                        workspace.setReport(undefined);
+                        workspace.setText(selectedTemplate.preview);
+                        navigate('/contract-review');
+                      }}>Open text in review</button>}
+                    <button type="button" className="btn btn-primary"
+                      onClick={() => downloadTemplate(selectedTemplate)}>
+                      <i className="fas fa-download me-2"/> Download original
                     </button>
                   </>
                 ) : (
@@ -563,7 +529,7 @@ const TemplatesPage: React.FC = () => {
                   </h5>
                   <button
                     type="button"
-                    className="btn-close"
+                    className="btn-close" aria-label="Close"
                     onClick={() => setShowUploadModal(false)}
                     disabled={isUploading}
                   ></button>

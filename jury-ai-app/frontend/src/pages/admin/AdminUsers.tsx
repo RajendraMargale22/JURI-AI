@@ -1,4 +1,5 @@
 import { apiBaseUrl } from '../../services/api';
+import { formatAdminDate } from './formatAdminDate';
 import React, { useState, useEffect } from 'react';
 import { toast } from 'react-toastify';
 import { useAuth } from '../../contexts/AuthContext';
@@ -151,27 +152,27 @@ const AdminUsers: React.FC = () => {
       <div className="row mb-4">
         <div className="col-md-3">
           <div className="card" style={{
-            background: 'linear-gradient(135deg, rgba(93, 208, 255, 0.15), rgba(93, 208, 255, 0.05))',
-            border: '1px solid rgba(93, 208, 255, 0.3)',
+            background: 'linear-gradient(135deg, #edf6f3, #edf6f3)',
+            border: '1px solid #daeae5',
             backdropFilter: 'blur(10px)'
           }}>
             <div className="card-body text-center">
-              <i className="fas fa-users fa-2x mb-2" style={{color: '#5dd0ff'}}></i>
-              <h3 style={{color: '#5dd0ff', marginBottom: '0.25rem'}}>{users.length}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Total Users</p>
+              <i className="fas fa-users fa-2x mb-2" style={{color: '#086b5e'}}></i>
+              <h3 style={{color: '#086b5e', marginBottom: '0.25rem'}}>{users.length}</h3>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Total Users</p>
             </div>
           </div>
         </div>
         <div className="col-md-3">
           <div className="card" style={{
-            background: 'linear-gradient(135deg, rgba(124, 93, 255, 0.15), rgba(124, 93, 255, 0.05))',
-            border: '1px solid rgba(124, 93, 255, 0.3)',
+            background: 'linear-gradient(135deg, #edf6f3, #edf6f3)',
+            border: '1px solid #daeae5',
             backdropFilter: 'blur(10px)'
           }}>
             <div className="card-body text-center">
-              <i className="fas fa-user-check fa-2x mb-2" style={{color: '#7c5dff'}}></i>
-              <h3 style={{color: '#7c5dff', marginBottom: '0.25rem'}}>{users.filter(u => u.status === 'active').length}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Active Users</p>
+              <i className="fas fa-user-check fa-2x mb-2" style={{color: '#135655'}}></i>
+              <h3 style={{color: '#135655', marginBottom: '0.25rem'}}>{users.filter(u => u.status === 'active').length}</h3>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Active Users</p>
             </div>
           </div>
         </div>
@@ -184,7 +185,7 @@ const AdminUsers: React.FC = () => {
             <div className="card-body text-center">
               <i className="fas fa-shield-alt fa-2x mb-2" style={{color: '#22c55e'}}></i>
               <h3 style={{color: '#22c55e', marginBottom: '0.25rem'}}>{users.filter(u => u.isVerified).length}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Verified</p>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Verified</p>
             </div>
           </div>
         </div>
@@ -197,7 +198,7 @@ const AdminUsers: React.FC = () => {
             <div className="card-body text-center">
               <i className="fas fa-ban fa-2x mb-2" style={{color: '#ef4444'}}></i>
               <h3 style={{color: '#ef4444', marginBottom: '0.25rem'}}>{users.filter(u => u.status === 'suspended').length}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Suspended</p>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Suspended</p>
             </div>
           </div>
         </div>
@@ -207,7 +208,7 @@ const AdminUsers: React.FC = () => {
         <button 
           className="btn" 
           style={{
-            background: 'linear-gradient(135deg, #5dd0ff, #7c5dff)',
+            background: 'linear-gradient(135deg, #086b5e, #135655)',
             border: 'none',
             color: 'white',
             padding: '0.75rem 1.5rem',
@@ -221,8 +222,8 @@ const AdminUsers: React.FC = () => {
 
       {/* Filters */}
       <div className="card mb-4" style={{
-        background: 'rgba(255, 255, 255, 0.02)',
-        border: '1px solid rgba(255, 255, 255, 0.06)',
+        background: '#fff',
+        border: '1px solid var(--line)',
         backdropFilter: 'blur(10px)'
       }}>
         <div className="card-body">
@@ -278,8 +279,8 @@ const AdminUsers: React.FC = () => {
 
       {/* Users Table */}
       <div className="card" style={{
-        background: 'rgba(255, 255, 255, 0.02)',
-        border: '1px solid rgba(255, 255, 255, 0.06)',
+        background: '#fff',
+        border: '1px solid var(--line)',
         backdropFilter: 'blur(10px)'
       }}>
         <div className="card-body">
@@ -289,14 +290,13 @@ const AdminUsers: React.FC = () => {
                 <table className="table table-hover">
                   <thead>
                     <tr>
-                      <th></th>
-                      <th>User</th>
-                      <th>Role</th>
-                      <th>Status</th>
-                      <th>Verified</th>
-                      <th>Created</th>
-                      <th>Last Login</th>
-                      <th>Actions</th>
+                      <th scope="col">User</th>
+                      <th scope="col">Role</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Verified</th>
+                      <th scope="col">Created</th>
+                      <th scope="col">Last Login</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -326,12 +326,9 @@ const AdminUsers: React.FC = () => {
                             <i className="fas fa-times-circle text-danger"></i>
                           )}
                         </td>
-                        <td>{new Date(user.createdAt).toLocaleDateString()}</td>
-                        <td>
-                          {user.lastLogin 
-                            ? new Date(user.lastLogin).toLocaleDateString()
-                            : 'Never'
-                          }
+                        <td className="text-nowrap">{formatAdminDate(user.createdAt)}</td>
+                        <td className="text-nowrap">
+                          {user.lastLogin ? formatAdminDate(user.lastLogin) : 'Never'}
                         </td>
                         <td>
                           <div className="btn-group btn-group-sm">

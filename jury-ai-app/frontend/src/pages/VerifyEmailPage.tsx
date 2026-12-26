@@ -27,8 +27,8 @@ export default function VerifyEmailPage() {
   };
 
   return (
-    <main className="container py-5 text-light">
-      <h1>Verify your email</h1>
+    <main className="auth-page"><section className="auth-card verify-card"><div className="auth-header">
+      <h1>Verify your email</h1></div>
       {!validLink && <p>Open the verification link from your email.</p>}
       {status && <p role="status">{status}</p>}
       {validLink && !verified && (
@@ -37,6 +37,6 @@ export default function VerifyEmailPage() {
         </button>
       )}
       <Link to="/login">Return to sign in</Link>
-    </main>
+    </section></main>
   );
 }

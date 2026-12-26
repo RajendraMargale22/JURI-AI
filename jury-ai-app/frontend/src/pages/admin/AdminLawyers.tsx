@@ -1,4 +1,5 @@
 import { apiBaseUrl } from '../../services/api';
+import { formatAdminDate } from './formatAdminDate';
 import React, { useState, useEffect } from 'react';
 
 interface Lawyer {
@@ -124,14 +125,14 @@ const AdminLawyers: React.FC = () => {
       <div className="row mb-4">
         <div className="col-md-3">
           <div className="card" style={{
-            background: 'linear-gradient(135deg, rgba(93, 208, 255, 0.15), rgba(93, 208, 255, 0.05))',
-            border: '1px solid rgba(93, 208, 255, 0.3)',
+            background: 'linear-gradient(135deg, #edf6f3, #edf6f3)',
+            border: '1px solid #daeae5',
             backdropFilter: 'blur(10px)'
           }}>
             <div className="card-body text-center">
-              <i className="fas fa-gavel fa-2x mb-2" style={{color: '#5dd0ff'}}></i>
-              <h3 style={{color: '#5dd0ff', marginBottom: '0.25rem'}}>{(lawyers || []).length}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Total Lawyers</p>
+              <i className="fas fa-gavel fa-2x mb-2" style={{color: '#086b5e'}}></i>
+              <h3 style={{color: '#086b5e', marginBottom: '0.25rem'}}>{(lawyers || []).length}</h3>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Total Lawyers</p>
             </div>
           </div>
         </div>
@@ -144,7 +145,7 @@ const AdminLawyers: React.FC = () => {
             <div className="card-body text-center">
               <i className="fas fa-clock fa-2x mb-2" style={{color: '#fbbf24'}}></i>
               <h3 style={{color: '#fbbf24', marginBottom: '0.25rem'}}>{(lawyers || []).filter(l => l.verificationStatus === 'pending').length}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Pending</p>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Pending</p>
             </div>
           </div>
         </div>
@@ -157,7 +158,7 @@ const AdminLawyers: React.FC = () => {
             <div className="card-body text-center">
               <i className="fas fa-check-circle fa-2x mb-2" style={{color: '#22c55e'}}></i>
               <h3 style={{color: '#22c55e', marginBottom: '0.25rem'}}>{(lawyers || []).filter(l => l.verificationStatus === 'verified').length}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Verified</p>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Verified</p>
             </div>
           </div>
         </div>
@@ -170,7 +171,7 @@ const AdminLawyers: React.FC = () => {
             <div className="card-body text-center">
               <i className="fas fa-times-circle fa-2x mb-2" style={{color: '#ef4444'}}></i>
               <h3 style={{color: '#ef4444', marginBottom: '0.25rem'}}>{(lawyers || []).filter(l => l.verificationStatus === 'rejected').length}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Rejected</p>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Rejected</p>
             </div>
           </div>
         </div>
@@ -181,7 +182,7 @@ const AdminLawyers: React.FC = () => {
           className="btn" 
           onClick={fetchLawyers}
           style={{
-            background: 'linear-gradient(135deg, #5dd0ff, #7c5dff)',
+            background: 'linear-gradient(135deg, #086b5e, #135655)',
             border: 'none',
             color: 'white',
             padding: '0.75rem 1.5rem',
@@ -195,8 +196,8 @@ const AdminLawyers: React.FC = () => {
 
       {/* Filters */}
       <div className="card mb-4" style={{
-        background: 'rgba(255, 255, 255, 0.02)',
-        border: '1px solid rgba(255, 255, 255, 0.06)',
+        background: '#fff',
+        border: '1px solid var(--line)',
         backdropFilter: 'blur(10px)'
       }}>
         <div className="card-body">
@@ -236,8 +237,8 @@ const AdminLawyers: React.FC = () => {
 
       {/* Lawyers Table */}
       <div className="card" style={{
-        background: 'rgba(255, 255, 255, 0.02)',
-        border: '1px solid rgba(255, 255, 255, 0.06)',
+        background: '#fff',
+        border: '1px solid var(--line)',
         backdropFilter: 'blur(10px)'
       }}>
         <div className="card-body">
@@ -247,14 +248,13 @@ const AdminLawyers: React.FC = () => {
                 <table className="table table-hover">
                   <thead>
                     <tr>
-                      <th></th>
-                      <th>Lawyer</th>
-                      <th>License</th>
-                      <th>Experience</th>
-                      <th>Specializations</th>
-                      <th>Status</th>
-                      <th>Applied</th>
-                      <th>Actions</th>
+                      <th scope="col">Lawyer</th>
+                      <th scope="col">License</th>
+                      <th scope="col">Experience</th>
+                      <th scope="col">Specializations</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Applied</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -300,7 +300,7 @@ const AdminLawyers: React.FC = () => {
                             {lawyer.verificationStatus ? (lawyer.verificationStatus.charAt(0).toUpperCase() + lawyer.verificationStatus.slice(1)) : 'Pending'}
                           </span>
                         </td>
-                        <td>{new Date(lawyer.createdAt).toLocaleDateString()}</td>
+                        <td className="text-nowrap">{formatAdminDate(lawyer.createdAt)}</td>
                         <td>
                           <div className="btn-group btn-group-sm">
                             <button

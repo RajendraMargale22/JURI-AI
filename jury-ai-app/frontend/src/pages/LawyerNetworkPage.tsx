@@ -1,6 +1,6 @@
 import { api, apiBaseUrl } from '../services/api';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+
 import { toast } from 'react-toastify';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
@@ -70,6 +70,7 @@ const LawyerNetworkPage: React.FC = () => {
   const [languageFilter, setLanguageFilter] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('verified');
   const [loading, setLoading] = useState(false);
+  const [compare,setCompare]=useState<Lawyer[]>([]);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [selectedLawyer, setSelectedLawyer] = useState<Lawyer | null>(null);
   const [showConsultationModal, setShowConsultationModal] = useState(false);
@@ -95,7 +96,9 @@ const LawyerNetworkPage: React.FC = () => {
     bio: ''
   });
 
+  const searchId = useRef(0);
   const loadLawyers = useCallback(async () => {
+    const id=++searchId.current;
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -111,19 +114,22 @@ const LawyerNetworkPage: React.FC = () => {
       }
 
       const data: LawyerResponse = await response.json();
+      if (id!==searchId.current) return;
       setLawyers(data.lawyers || []);
-      setSpecializations(data.filters?.specializations || []);
+      setSpecializations(data.filters?.specializations ?? Array.from(new Set((data.lawyers || []).flatMap(l=>l.specialization || []))));
     } catch (error) {
+      if (id!==searchId.current) return;
       console.error(error);
       toast.error('Could not load lawyer network');
       setLawyers([]);
     } finally {
-      setLoading(false);
+      if(id===searchId.current) setLoading(false);
     }
   }, [search, specialization]);
 
   useEffect(() => {
-    loadLawyers();
+    const handle=window.setTimeout(loadLawyers,search?240:0);
+    return ()=>{window.clearTimeout(handle); searchId.current++;};
   }, [loadLawyers]);
 
   useEffect(() => {
@@ -321,52 +327,52 @@ const LawyerNetworkPage: React.FC = () => {
   };
 
   return (
-    <div className="min-vh-100" style={{ background: 'linear-gradient(135deg, #0b1220 0%, #0f172a 100%)', color: '#fff' }}>
-      <div className="container py-5">
-        <div className="d-flex justify-content-between align-items-center mb-4">
+    <div className="lawyers-page site-width j-page">
+      <div>
+        <div className="j-between j-heading">
           <div>
-            <h2 className="mb-1">Lawyer Network</h2>
-            <p style={{ color: 'rgba(255,255,255,0.6)' }}>Find and contact legal professionals.</p>
+            <div className="j-kicker">Professional directory</div>
+            <h1>Lawyer network</h1>
+            <p>Filter by specialty and location, or compare up to three profiles side by side.</p>
           </div>
           <div className="d-flex gap-2">
-            <Link to="/" className="btn btn-outline-light home-nav-btn btn-sm">Back to Home</Link>
             {canApplyAsLawyer && (
               <button className="btn btn-info btn-sm" onClick={() => setShowApply(true)}>
-                Add me as Lawyer
+                Apply as a lawyer
               </button>
             )}
           </div>
         </div>
 
         <div className="row g-3 mb-4">
-          <div className="col-md-3">
-            <div className="card" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div className="col-6 col-md-3">
+            <div className="card" style={{ background: '#fff', border: '1px solid var(--line)' }}>
               <div className="card-body">
-                <div className="small text-uppercase" style={{ color: 'rgba(255,255,255,0.55)' }}>Total Lawyers</div>
+                <div className="small text-uppercase" style={{ color: 'var(--muted)' }}>Lawyers shown</div>
                 <h4 className="mb-0">{lawyers.length}</h4>
               </div>
             </div>
           </div>
-          <div className="col-md-3">
-            <div className="card" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div className="col-6 col-md-3">
+            <div className="card" style={{ background: '#fff', border: '1px solid var(--line)' }}>
               <div className="card-body">
-                <div className="small text-uppercase" style={{ color: 'rgba(255,255,255,0.55)' }}>Verified</div>
+                <div className="small text-uppercase" style={{ color: 'var(--muted)' }}>Verified</div>
                 <h4 className="mb-0">{lawyers.filter((l) => l.verified).length}</h4>
               </div>
             </div>
           </div>
-          <div className="col-md-3">
-            <div className="card" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div className="col-6 col-md-3">
+            <div className="card" style={{ background: '#fff', border: '1px solid var(--line)' }}>
               <div className="card-body">
-                <div className="small text-uppercase" style={{ color: 'rgba(255,255,255,0.55)' }}>Specializations</div>
+                <div className="small text-uppercase" style={{ color: 'var(--muted)' }}>Specializations</div>
                 <h4 className="mb-0">{specializations.length}</h4>
               </div>
             </div>
           </div>
-          <div className="col-md-3">
-            <div className="card" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div className="col-6 col-md-3">
+            <div className="card" style={{ background: '#fff', border: '1px solid var(--line)' }}>
               <div className="card-body">
-                <div className="small text-uppercase" style={{ color: 'rgba(255,255,255,0.55)' }}>My Requests</div>
+                <div className="small text-uppercase" style={{ color: 'var(--muted)' }}>My Requests</div>
                 <h4 className="mb-0">{myRequests.length}</h4>
               </div>
             </div>
@@ -374,11 +380,11 @@ const LawyerNetworkPage: React.FC = () => {
         </div>
 
         {featuredLawyers.length > 0 && (
-          <div className="card mb-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div className="card mb-4" style={{ background: '#fff', border: '1px solid var(--line)' }}>
             <div className="card-body">
               <div className="d-flex justify-content-between align-items-center mb-2">
                 <h5 className="mb-0">Featured Lawyers</h5>
-                <small style={{ color: 'rgba(255,255,255,0.55)' }}>Top verified profiles</small>
+                <small style={{ color: 'var(--muted)' }}>Top verified profiles</small>
               </div>
               <div className="d-flex gap-2 flex-wrap">
                 {featuredLawyers.map((lawyer) => (
@@ -396,13 +402,13 @@ const LawyerNetworkPage: React.FC = () => {
           </div>
         )}
 
-        <div className="card mb-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+        <div className="card mb-4" style={{ background: '#fff', border: '1px solid var(--line)' }}>
           <div className="card-body">
             <form className="row g-3" onSubmit={onSearch}>
               <div className="col-md-4">
                 <input
                   className="form-control"
-                  placeholder="Search by name, city, specialization"
+                  aria-label="Search lawyers" placeholder="Search by name, city, specialty"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                 />
@@ -410,7 +416,7 @@ const LawyerNetworkPage: React.FC = () => {
               <div className="col-md-3">
                 <select
                   className="form-select"
-                  value={specialization}
+                  aria-label="Specialty" value={specialization}
                   onChange={(e) => setSpecialization(e.target.value)}
                 >
                   <option value="">All specializations</option>
@@ -420,7 +426,7 @@ const LawyerNetworkPage: React.FC = () => {
                 </select>
               </div>
               <div className="col-md-2">
-                <select className="form-select" value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}>
+                <select className="form-select" aria-label="City" value={cityFilter} onChange={(e) => setCityFilter(e.target.value)}>
                   <option value="">All cities</option>
                   {uniqueCities.map((city) => (
                     <option key={city} value={city}>{city}</option>
@@ -431,7 +437,7 @@ const LawyerNetworkPage: React.FC = () => {
                 <button className="btn btn-primary btn-sm" type="submit">Search</button>
               </div>
               <div className="col-md-3">
-                <select className="form-select" value={languageFilter} onChange={(e) => setLanguageFilter(e.target.value)}>
+                <select className="form-select" aria-label="Language" value={languageFilter} onChange={(e) => setLanguageFilter(e.target.value)}>
                   <option value="">All languages</option>
                   {uniqueLanguages.map((lang) => (
                     <option key={lang} value={lang}>{lang}</option>
@@ -439,7 +445,7 @@ const LawyerNetworkPage: React.FC = () => {
                 </select>
               </div>
               <div className="col-md-3">
-                <select className="form-select" value={sortBy} onChange={(e) => setSortBy(e.target.value as SortOption)}>
+                <select className="form-select" aria-label="Sort lawyers" value={sortBy} onChange={(e) => setSortBy(e.target.value as SortOption)}>
                   <option value="verified">Sort: Verified first</option>
                   <option value="experience">Sort: Experience</option>
                   <option value="feeLow">Sort: Fee low to high</option>
@@ -451,16 +457,26 @@ const LawyerNetworkPage: React.FC = () => {
           </div>
         </div>
 
+        {!!compare.length && <section className="j-panel lawyer-compare mb-4">
+          <div className="j-between"><h2>Compare profiles · {compare.length}/3</h2>
+            <button className="j-link" onClick={()=>setCompare([])}>Clear comparison</button></div>
+          <div className="row g-3">{compare.map(l=><div className="col-md-4" key={l.id}>
+            <div className="lawyer-summary"><strong>{l.name}</strong>
+            <p>{l.city || 'City unavailable'} · {l.experience} years</p>
+            <p>{l.specialization?.join(', ') || 'Specialty unavailable'}</p><p>{l.languages?.join(', ') || 'Languages unavailable'}</p>
+            <b>INR {l.consultationFee?.toLocaleString('en-IN') ?? '—'} per consultation</b>
+            <button className="j-link d-block mt-2" onClick={()=>setCompare(compare.filter(other=>other.id!==l.id))}>Remove</button></div>
+          </div>)}</div></section>}
         {!!myRequests.length && (
-          <div className="card mb-4" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div className="card mb-4" style={{ background: '#fff', border: '1px solid var(--line)' }}>
             <div className="card-body">
               <h6 className="mb-3">Consultation Inbox</h6>
               <div className="d-flex flex-column gap-2">
                 {myRequests.slice(0, 3).map((request) => (
-                  <div key={request.id} className="d-flex justify-content-between align-items-center p-2 rounded" style={{ background: 'rgba(255,255,255,0.03)' }}>
+                  <div key={request.id} className="d-flex justify-content-between align-items-center p-2 rounded" style={{ background: '#fff' }}>
                     <div>
                       <div className="fw-semibold">{request.received ? 'From ' + request.requesterName : 'To ' + request.lawyerName}</div>
-                      <small style={{ color: 'rgba(255,255,255,0.65)' }}>
+                      <small style={{ color: 'var(--muted)' }}>
                         {request.mode} • {new Date(request.preferredDate).toLocaleString()}
                       </small>
                     </div>
@@ -478,7 +494,7 @@ const LawyerNetworkPage: React.FC = () => {
           <div className="row g-3">
             {filteredLawyers.map((lawyer) => (
               <div className="col-md-6 col-lg-4" key={lawyer.id}>
-                <div className="card h-100" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                <div className="card h-100" style={{ background: '#fff', border: '1px solid var(--line)' }}>
                   <div className="card-body d-flex flex-column">
                     <div className="d-flex justify-content-between align-items-start mb-2">
                       <h5 className="mb-0">{lawyer.name}</h5>
@@ -489,26 +505,30 @@ const LawyerNetworkPage: React.FC = () => {
                           title={favorites.includes(lawyer.id) ? 'Remove favorite' : 'Add favorite'}
                           onClick={() => toggleFavorite(lawyer.id)}
                         >
-                          <i className={`${favorites.includes(lawyer.id) ? 'fas' : 'far'} fa-heart`} style={{ color: favorites.includes(lawyer.id) ? '#ff6b81' : 'rgba(255,255,255,0.6)' }} />
+                          <i className={`${favorites.includes(lawyer.id) ? 'fas' : 'far'} fa-heart`} style={{ color: favorites.includes(lawyer.id) ? '#ff6b81' : 'var(--muted)' }} />
                         </button>
                         <span className={`badge ${statusBadge(lawyer)}`}>{lawyer.verificationStatus}</span>
                       </div>
                     </div>
-                    <p className="mb-1" style={{ color: 'rgba(255,255,255,0.7)' }}>
+                    <label className="lawyer-select"><input type="checkbox"
+                      checked={compare.some(l=>l.id===lawyer.id)}
+                      disabled={compare.length>=3 && !compare.some(l=>l.id===lawyer.id)}
+                      onChange={e=>setCompare(e.target.checked ? [...compare, lawyer] : compare.filter(l=>l.id!==lawyer.id))}/> Compare</label>
+                    <p className="mb-1" style={{ color: 'var(--muted)' }}>
                       <i className="fas fa-briefcase me-2" /> {lawyer.experience} years
                     </p>
-                    <p className="mb-1" style={{ color: 'rgba(255,255,255,0.7)' }}>
+                    <p className="mb-1" style={{ color: 'var(--muted)' }}>
                       <i className="fas fa-location-dot me-2" /> {lawyer.city || 'City not listed'}
                     </p>
-                    <p className="mb-2" style={{ color: 'rgba(255,255,255,0.7)' }}>
-                      <i className="fas fa-indian-rupee-sign me-2" /> ₹{lawyer.consultationFee || 0} / consult
+                    <p className="mb-2" style={{ color: 'var(--muted)' }}>
+                      ₹{lawyer.consultationFee || 0} / consult
                     </p>
                     <div className="mb-2">
                       {(lawyer.specialization || []).slice(0, 3).map((sp) => (
                         <span key={sp} className="badge bg-secondary me-1 mb-1">{sp}</span>
                       ))}
                     </div>
-                    <p className="small" style={{ color: 'rgba(255,255,255,0.65)' }}>{lawyer.bio || 'No bio added yet.'}</p>
+                    <p className="small" style={{ color: 'var(--muted)' }}>{lawyer.bio || 'No bio added yet.'}</p>
                     <div className="mt-auto d-flex gap-2 flex-wrap">
                       <button className="btn btn-outline-secondary btn-sm" type="button" onClick={() => setSelectedLawyer(lawyer)}>
                         Profile
@@ -533,7 +553,7 @@ const LawyerNetworkPage: React.FC = () => {
             ))}
 
             {!filteredLawyers.length && (
-              <div className="col-12 text-center py-5" style={{ color: 'rgba(255,255,255,0.6)' }}>
+              <div className="col-12 text-center py-5" style={{ color: 'var(--muted)' }}>
                 No lawyers found for current filters.
               </div>
             )}
@@ -547,7 +567,7 @@ const LawyerNetworkPage: React.FC = () => {
             <div className="modal-content">
               <div className="modal-header">
                 <h5 className="modal-title">{selectedLawyer.name} • Lawyer Profile</h5>
-                <button type="button" className="btn-close" onClick={() => setSelectedLawyer(null)} />
+                <button type="button" className="btn-close" aria-label="Close" onClick={() => setSelectedLawyer(null)} />
               </div>
               <div className="modal-body">
                 <div className="row g-3">
@@ -577,7 +597,7 @@ const LawyerNetworkPage: React.FC = () => {
             <div className="modal-content">
               <div className="modal-header">
                 <h5 className="modal-title">Request Consultation • {selectedLawyer.name}</h5>
-                <button type="button" className="btn-close" onClick={() => setShowConsultationModal(false)} />
+                <button type="button" className="btn-close" aria-label="Close" onClick={() => setShowConsultationModal(false)} />
               </div>
               <form onSubmit={submitConsultationRequest}>
                 <div className="modal-body">
@@ -643,7 +663,7 @@ const LawyerNetworkPage: React.FC = () => {
             <div className="modal-content">
               <div className="modal-header">
                 <h5 className="modal-title">Apply as Lawyer</h5>
-                <button type="button" className="btn-close" onClick={() => setShowApply(false)} />
+                <button type="button" className="btn-close" aria-label="Close" onClick={() => setShowApply(false)} />
               </div>
               <form onSubmit={submitApplication}>
                 <div className="modal-body">

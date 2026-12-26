@@ -45,7 +45,7 @@ export interface ContractAnalyzeResponse {
 }
 
 export const contractReviewService = {
-  async analyzeContract(contractText?: string, file?: File): Promise<ContractAnalyzeResponse> {
+  async analyzeContract(contractText?: string, file?: File, signal?: AbortSignal): Promise<ContractAnalyzeResponse> {
     const formData = new FormData();
 
     if (contractText && contractText.trim()) {
@@ -56,7 +56,7 @@ export const contractReviewService = {
     }
 
     try {
-      const response = await api.post<ContractAnalyzeResponse>('/contract-review/analyze', formData);
+      const response = await api.post<ContractAnalyzeResponse>('/contract-review/analyze', formData, {signal});
       if (!response.data?.success || !Array.isArray(response.data.clause_results) ||
           !Array.isArray(response.data.data?.findings)) {
         throw new Error('The review service needs an update. Restart the contract backend and try again.');

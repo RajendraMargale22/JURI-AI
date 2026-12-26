@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useWorkspace } from '../contexts/Workspace';
+import RevisionCheck from '../components/RevisionCheck';
 import { FontAwesomeIcon as Icon } from '@fortawesome/react-fontawesome';
-import { faArrowRight, faArrowUpFromBracket, faCheck, faCircleInfo, faCommentDots, faFileLines,
-  faHouse, faLayerGroup, faListCheck, faMagnifyingGlass, faScaleBalanced, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRight, faArrowUpFromBracket, faCheck, faCircleInfo, faFileLines,
+  faLayerGroup, faListCheck, faMagnifyingGlass, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { apiBaseUrl } from '../services/api';
 import { contractReviewService, ContractAnalyzeResponse, RiskLevel } from '../services/contractReviewService';
 import './ContractReview.css';
@@ -15,6 +17,7 @@ const example = `1. The subscription renews automatically.
 4. The only cancellation portal opens 20 days before renewal.`;
 
 function ReviewReport({ report }: {report: ContractAnalyzeResponse}) {
+  const {includes, add}=useWorkspace();
   const [tab, select] = useState<typeof tabs[number]>('Overview');
   const [filter, setFilter] = useState('');
   const [query, search] = useState('');
@@ -46,6 +49,7 @@ function ReviewReport({ report }: {report: ContractAnalyzeResponse}) {
         onClick={() => {select('All clauses'); setFilter(level); search(''); focus('');}}>
         <strong className={level}>{counts[i]}</strong>{level}</button>)}</div>
     </div>
+    <RevisionCheck report={report}/>
     <div className="cr-tabs">{tabs.map(t => <button key={t} aria-pressed={tab === t}
       onClick={() => {select(t); focus(''); setFilter(''); search('');}}>{t}</button>)}</div>
     {tab === 'Overview' && <>
@@ -84,6 +88,8 @@ function ReviewReport({ report }: {report: ContractAnalyzeResponse}) {
             {r.evidence && <blockquote>Potentially unfair term · “{r.evidence}”</blockquote>}
             {tab === 'All clauses' ? <p className="cr-text">{r.clause_text}</p> :
               <button className="cr-link" onClick={() => jump(r.reference)}>Read clause <Icon icon={faArrowRight}/></button>}
+            <div className="brief-pin">{includes(r) ? <Link to="/brief">View in my brief</Link> :
+              <button className="cr-link" onClick={()=>add(r)}><i className="far fa-bookmark"/> Add to brief</button>}</div>
           </article>)}</div>)}
     <div className="cr-note"><Icon icon={faCircleInfo}/> Jury AI {report.data.engine} · The model screens for potentially unfair online terms.
       Rules also check for conflicts and unusual obligations. Scores indicate review priority. Verify the full agreement.</div>
@@ -91,13 +97,14 @@ function ReviewReport({ report }: {report: ContractAnalyzeResponse}) {
 }
 
 export default function ContractReviewPage() {
-  const [text, setText] = useState('');
-  const [file, setFile] = useState<File>();
+  const {text,setText,file,setFile,report:result,setReport:setResult,baseline,setBaseline}=useWorkspace();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<ContractAnalyzeResponse>();
+
   const [enabled, setEnabled] = useState(true);
   const [drag, setDrag] = useState(false);
+  const reviewRequest = useRef<AbortController | null>(null);
+  useEffect(()=>()=>reviewRequest.current?.abort(),[]);
   const picker = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -119,18 +126,22 @@ export default function ContractReviewPage() {
   async function analyze() {
     if (busy || !enabled || !(text.trim() || file)) return;
     setError(''); setResult(undefined); setBusy(true);
-    try { setResult(await contractReviewService.analyzeContract(text, file)); }
-    catch (e) { setError(e instanceof Error ? e.message : 'The review could not be completed.'); }
+    const request = new AbortController();
+    reviewRequest.current = request;
+    try {
+      const next = await contractReviewService.analyzeContract(text, file, request.signal);
+      if (!request.signal.aborted) setResult(next);
+    }
+    catch (e) { if (!request.signal.aborted) setError(e instanceof Error ? e.message : 'The review could not be completed.'); }
     finally { setBusy(false); }
   }
   return <div className="cr-work">
-    <header><div className="cr-wrap cr-bar"><Link to="/" className="cr-brand"><Icon icon={faScaleBalanced}/> Jury AI</Link>
-      <nav><Link to="/"><Icon icon={faHouse}/> Home</Link><Link to="/chat"><Icon icon={faCommentDots}/> AI Chat</Link></nav>
-    </div></header>
     <main className="cr-wrap">
       <div className="cr-heading"><div className="cr-eyebrow">Document analysis</div>
         <h1>Contract review</h1>
         <p>Find obligations, hidden costs and terms worth a closer look.</p></div>
+      {baseline && !result && <div className="revision j-between">First draft held · Review a second version to compare.
+        <button className="cr-link" onClick={()=>setBaseline(undefined)}>End comparison</button></div>}
       <div className="cr-layout">
         <section className="cr-card cr-editor">
           <div className="cr-between"><h2>Your document</h2>

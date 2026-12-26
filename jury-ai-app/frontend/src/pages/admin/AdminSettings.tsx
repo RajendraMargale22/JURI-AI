@@ -9,8 +9,8 @@ interface SystemSettings {
   siteUrl: string;
   supportEmail: string;
   contactEmail: string;
-  
-  // System Settings  
+
+  // System Settings
   maintenanceMode: boolean;
   registrationEnabled: boolean;
   emailVerificationRequired: boolean;
@@ -19,7 +19,7 @@ interface SystemSettings {
   sessionTimeout: number;
   logLevel: string;
   backupFrequency: string;
-  
+
   // Feature Settings
   chatEnabled: boolean;
   chatRateLimit: number;
@@ -28,7 +28,7 @@ interface SystemSettings {
   lawyerVerificationEnabled: boolean;
   autoVerifyLawyers: boolean;
   analyticsEnabled: boolean;
-  
+
   // Security Settings
   passwordMinLength: number;
   passwordRequireUppercase: boolean;
@@ -48,7 +48,7 @@ const AdminSettings: React.FC = () => {
     siteUrl: 'http://localhost:3000',
     supportEmail: 'support@juryai.com',
     contactEmail: 'contact@juryai.com',
-    
+
     // System
     maintenanceMode: false,
     registrationEnabled: true,
@@ -58,7 +58,7 @@ const AdminSettings: React.FC = () => {
     sessionTimeout: 24,
     logLevel: 'info',
     backupFrequency: 'daily',
-    
+
     // Features
     chatEnabled: true,
     chatRateLimit: 10,
@@ -67,7 +67,7 @@ const AdminSettings: React.FC = () => {
     lawyerVerificationEnabled: true,
     autoVerifyLawyers: false,
     analyticsEnabled: true,
-    
+
     // Security
     passwordMinLength: 8,
     passwordRequireUppercase: true,
@@ -78,7 +78,7 @@ const AdminSettings: React.FC = () => {
     maxLoginAttempts: 5,
     lockoutDuration: 15
   });
-  
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [activeTab, setActiveTab] = useState('general');
@@ -154,7 +154,7 @@ const AdminSettings: React.FC = () => {
   if (loading) {
     return (
       <div className="d-flex justify-content-center align-items-center" style={{ height: '400px' }}>
-        <div className="spinner-border" style={{ color: '#5dd0ff' }} role="status">
+        <div className="spinner-border" style={{ color: '#086b5e' }} role="status">
           <span className="visually-hidden">Loading...</span>
         </div>
       </div>
@@ -162,14 +162,14 @@ const AdminSettings: React.FC = () => {
   }
 
   const inputStyle = {
-    background: 'rgba(255, 255, 255, 0.03)',
-    border: '1px solid rgba(255, 255, 255, 0.1)',
-    color: 'rgba(255, 255, 255, 0.9)',
+    background: '#fff',
+    border: '1px solid var(--line)',
+    color: 'var(--ink)',
     borderRadius: '8px'
   };
 
   const labelStyle = {
-    color: 'rgba(255, 255, 255, 0.9)',
+    color: 'var(--ink)',
     fontWeight: 500
   };
 
@@ -177,7 +177,7 @@ const AdminSettings: React.FC = () => {
     <div>
       {/* Tab Navigation */}
       <div className="mb-4">
-        <ul className="nav nav-tabs" style={{ borderBottom: '2px solid rgba(255, 255, 255, 0.1)' }}>
+        <ul className="nav nav-tabs" style={{ borderBottom: '2px solid var(--line)' }}>
           {[
             { id: 'general', icon: 'fa-globe', label: 'General' },
             { id: 'system', icon: 'fa-server', label: 'System' },
@@ -189,12 +189,12 @@ const AdminSettings: React.FC = () => {
                 className={`nav-link ${activeTab === tab.id ? 'active' : ''}`}
                 onClick={() => setActiveTab(tab.id)}
                 style={{
-                  background: activeTab === tab.id 
-                    ? 'linear-gradient(135deg, rgba(93, 208, 255, 0.2), rgba(124, 93, 255, 0.2))' 
+                  background: activeTab === tab.id
+                    ? 'linear-gradient(135deg, #daeae5, #daeae5)'
                     : 'transparent',
                   border: 'none',
-                  borderBottom: activeTab === tab.id ? '3px solid #5dd0ff' : '3px solid transparent',
-                  color: activeTab === tab.id ? '#5dd0ff' : 'rgba(255, 255, 255, 0.6)',
+                  borderBottom: activeTab === tab.id ? '3px solid #086b5e' : '3px solid transparent',
+                  color: activeTab === tab.id ? '#086b5e' : 'var(--muted)',
                   padding: '1rem 1.5rem',
                   fontSize: '0.95rem',
                   fontWeight: 500,
@@ -211,8 +211,8 @@ const AdminSettings: React.FC = () => {
 
       {/* Tab Content */}
       <div className="card" style={{
-        background: 'rgba(255, 255, 255, 0.02)',
-        border: '1px solid rgba(255, 255, 255, 0.06)',
+        background: '#fff',
+        border: '1px solid var(--line)',
         backdropFilter: 'blur(10px)',
         borderRadius: '12px'
       }}>
@@ -220,11 +220,11 @@ const AdminSettings: React.FC = () => {
           {/* General Settings */}
           {activeTab === 'general' && (
             <div>
-              <h5 style={{ color: 'rgba(255, 255, 255, 0.95)', marginBottom: '2rem' }}>
-                <i className="fas fa-globe me-2" style={{ color: '#5dd0ff' }}></i>
+              <h5 style={{ color: 'var(--ink)', marginBottom: '2rem' }}>
+                <i className="fas fa-globe me-2" style={{ color: '#086b5e' }}></i>
                 General Settings
               </h5>
-              
+
               <div className="row g-4">
                 <div className="col-md-6">
                   <label className="form-label" style={labelStyle}>Site Name</label>
@@ -287,11 +287,11 @@ const AdminSettings: React.FC = () => {
           {/* System Settings */}
           {activeTab === 'system' && (
             <div>
-              <h5 style={{ color: 'rgba(255, 255, 255, 0.95)', marginBottom: '2rem' }}>
-                <i className="fas fa-server me-2" style={{ color: '#5dd0ff' }}></i>
+              <h5 style={{ color: 'var(--ink)', marginBottom: '2rem' }}>
+                <i className="fas fa-server me-2" style={{ color: '#086b5e' }}></i>
                 System Configuration
               </h5>
-              
+
               <div className="row g-4">
                 <div className="col-md-6">
                   <div className="form-check form-switch">
@@ -302,9 +302,9 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('maintenanceMode', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       <strong>Maintenance Mode</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', marginBottom: 0 }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 0 }}>
                         Enable to show maintenance page to users
                       </p>
                     </label>
@@ -320,9 +320,9 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('registrationEnabled', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       <strong>User Registration</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', marginBottom: 0 }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 0 }}>
                         Allow new users to register
                       </p>
                     </label>
@@ -338,9 +338,9 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('emailVerificationRequired', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       <strong>Email Verification Required</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', marginBottom: 0 }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 0 }}>
                         Users must verify their email
                       </p>
                     </label>
@@ -405,11 +405,11 @@ const AdminSettings: React.FC = () => {
           {/* Features Settings */}
           {activeTab === 'features' && (
             <div>
-              <h5 style={{ color: 'rgba(255, 255, 255, 0.95)', marginBottom: '2rem' }}>
-                <i className="fas fa-puzzle-piece me-2" style={{ color: '#5dd0ff' }}></i>
+              <h5 style={{ color: 'var(--ink)', marginBottom: '2rem' }}>
+                <i className="fas fa-puzzle-piece me-2" style={{ color: '#086b5e' }}></i>
                 Feature Management
               </h5>
-              
+
               <div className="row g-4">
                 <div className="col-md-6">
                   <div className="form-check form-switch">
@@ -420,9 +420,9 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('chatEnabled', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       <strong>AI Chat Feature</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', marginBottom: 0 }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 0 }}>
                         Enable AI-powered legal chat
                       </p>
                     </label>
@@ -450,9 +450,9 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('templatesEnabled', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       <strong>Legal Templates</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', marginBottom: 0 }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 0 }}>
                         Enable template library access
                       </p>
                     </label>
@@ -468,9 +468,9 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('documentAnalysisEnabled', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       <strong>Document Analysis</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', marginBottom: 0 }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 0 }}>
                         Allow users to upload and analyze documents
                       </p>
                     </label>
@@ -486,9 +486,9 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('lawyerVerificationEnabled', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       <strong>Lawyer Verification System</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', marginBottom: 0 }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 0 }}>
                         Enable lawyer verification process
                       </p>
                     </label>
@@ -505,9 +505,9 @@ const AdminSettings: React.FC = () => {
                       disabled={!settings.lawyerVerificationEnabled}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       <strong>Auto-Verify Lawyers</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', marginBottom: 0 }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 0 }}>
                         Automatically approve lawyer registrations
                       </p>
                     </label>
@@ -523,9 +523,9 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('analyticsEnabled', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       <strong>Analytics & Tracking</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', marginBottom: 0 }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 0 }}>
                         Enable usage analytics and tracking
                       </p>
                     </label>
@@ -538,14 +538,14 @@ const AdminSettings: React.FC = () => {
           {/* Security Settings */}
           {activeTab === 'security' && (
             <div>
-              <h5 style={{ color: 'rgba(255, 255, 255, 0.95)', marginBottom: '2rem' }}>
-                <i className="fas fa-shield-alt me-2" style={{ color: '#5dd0ff' }}></i>
+              <h5 style={{ color: 'var(--ink)', marginBottom: '2rem' }}>
+                <i className="fas fa-shield-alt me-2" style={{ color: '#086b5e' }}></i>
                 Security Configuration
               </h5>
-              
+
               <div className="row g-4">
                 <div className="col-12">
-                  <h6 style={{ color: 'rgba(255, 255, 255, 0.8)', fontSize: '0.95rem', marginBottom: '1rem' }}>
+                  <h6 style={{ color: 'var(--muted)', fontSize: '0.95rem', marginBottom: '1rem' }}>
                     Password Requirements
                   </h6>
                 </div>
@@ -572,7 +572,7 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('passwordRequireUppercase', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       Require Uppercase Letters
                     </label>
                   </div>
@@ -587,7 +587,7 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('passwordRequireNumbers', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       Require Numbers
                     </label>
                   </div>
@@ -602,14 +602,14 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('passwordRequireSpecialChars', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       Require Special Characters
                     </label>
                   </div>
                 </div>
 
                 <div className="col-12 mt-4">
-                  <h6 style={{ color: 'rgba(255, 255, 255, 0.8)', fontSize: '0.95rem', marginBottom: '1rem' }}>
+                  <h6 style={{ color: 'var(--muted)', fontSize: '0.95rem', marginBottom: '1rem' }}>
                     Authentication
                   </h6>
                 </div>
@@ -623,9 +623,9 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('twoFactorEnabled', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       <strong>Two-Factor Authentication</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', marginBottom: 0 }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 0 }}>
                         Enable 2FA for enhanced security
                       </p>
                     </label>
@@ -641,9 +641,9 @@ const AdminSettings: React.FC = () => {
                       onChange={(e) => handleChange('socialLoginEnabled', e.target.checked)}
                       style={{ width: '3rem', height: '1.5rem' }}
                     />
-                    <label className="form-check-label ms-2" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>
+                    <label className="form-check-label ms-2" style={{ color: 'var(--ink)' }}>
                       <strong>Social Login</strong>
-                      <p style={{ fontSize: '0.85rem', color: 'rgba(255, 255, 255, 0.6)', marginBottom: 0 }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: 0 }}>
                         Allow Google, Facebook login
                       </p>
                     </label>
@@ -651,7 +651,7 @@ const AdminSettings: React.FC = () => {
                 </div>
 
                 <div className="col-12 mt-4">
-                  <h6 style={{ color: 'rgba(255, 255, 255, 0.8)', fontSize: '0.95rem', marginBottom: '1rem' }}>
+                  <h6 style={{ color: 'var(--muted)', fontSize: '0.95rem', marginBottom: '1rem' }}>
                     Account Protection
                   </h6>
                 </div>
@@ -686,15 +686,15 @@ const AdminSettings: React.FC = () => {
           )}
 
           {/* Save Button */}
-          <div className="mt-4 pt-4" style={{ borderTop: '1px solid rgba(255, 255, 255, 0.1)' }}>
+          <div className="mt-4 pt-4" style={{ borderTop: '1px solid var(--line)' }}>
             <button
               className="btn btn-lg"
               onClick={handleSaveSettings}
               disabled={saving}
               style={{
-                background: 'linear-gradient(135deg, rgba(93, 208, 255, 0.3), rgba(124, 93, 255, 0.3))',
-                border: '1px solid rgba(93, 208, 255, 0.5)',
-                color: '#5dd0ff',
+                background: 'linear-gradient(135deg, #daeae5, #daeae5)',
+                border: '1px solid #daeae5',
+                color: '#086b5e',
                 padding: '0.75rem 2rem',
                 fontWeight: 600,
                 transition: 'all 0.3s ease'

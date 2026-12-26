@@ -78,8 +78,8 @@ const AdminDashboardHome: React.FC = () => {
     <div>
       <div className="d-flex justify-content-between align-items-center mb-4">
         <h2 style={{ 
-          color: 'rgba(255, 255, 255, 0.95)',
-          background: 'linear-gradient(135deg, #5dd0ff, #7c5dff)',
+          color: 'var(--ink)',
+          background: 'linear-gradient(135deg, #086b5e, #135655)',
           WebkitBackgroundClip: 'text',
           WebkitTextFillColor: 'transparent',
           backgroundClip: 'text'
@@ -88,13 +88,13 @@ const AdminDashboardHome: React.FC = () => {
           className="btn" 
           onClick={fetchDashboardStats}
           style={{
-            background: 'rgba(93, 208, 255, 0.1)',
-            border: '1px solid rgba(93, 208, 255, 0.3)',
-            color: '#5dd0ff',
+            background: '#edf6f3',
+            border: '1px solid #daeae5',
+            color: '#086b5e',
             transition: 'all 0.3s ease'
           }}
-          onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(93, 208, 255, 0.2)'}
-          onMouseLeave={(e) => e.currentTarget.style.background = 'rgba(93, 208, 255, 0.1)'}
+          onMouseEnter={(e) => e.currentTarget.style.background = '#daeae5'}
+          onMouseLeave={(e) => e.currentTarget.style.background = '#edf6f3'}
         >
           <i className="fas fa-sync-alt me-2"></i>
           Refresh
@@ -104,9 +104,9 @@ const AdminDashboardHome: React.FC = () => {
       {/* Stats Cards */}
       <div className="row mb-4">
         <div className="col-md-3 mb-3">
-          <div className="card text-white" style={{
-            background: 'linear-gradient(135deg, rgba(93, 208, 255, 0.2), rgba(59, 130, 246, 0.2))',
-            border: '1px solid rgba(93, 208, 255, 0.3)',
+          <div className="card admin-stat" style={{
+            background: 'linear-gradient(135deg, #daeae5, rgba(59, 130, 246, 0.2))',
+            border: '1px solid #daeae5',
             backdropFilter: 'blur(10px)',
             boxShadow: '0 8px 24px rgba(0, 0, 0, 0.2)',
             transition: 'all 0.3s ease'
@@ -114,7 +114,7 @@ const AdminDashboardHome: React.FC = () => {
             <div className="card-body">
               <div className="d-flex justify-content-between">
                 <div>
-                  <h6 className="card-title" style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: '0.85rem' }}>Total Users</h6>
+                  <h6 className="card-title" style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>Total Users</h6>
                   <h2 className="mb-0" style={{ fontSize: '2rem', fontWeight: 700 }}>{stats.totalUsers}</h2>
                 </div>
                 <div className="align-self-center">
@@ -126,7 +126,7 @@ const AdminDashboardHome: React.FC = () => {
         </div>
 
         <div className="col-md-3 mb-3">
-          <div className="card text-white" style={{
+          <div className="card admin-stat" style={{
             background: 'linear-gradient(135deg, rgba(34, 197, 94, 0.2), rgba(16, 185, 129, 0.2))',
             border: '1px solid rgba(34, 197, 94, 0.3)',
             backdropFilter: 'blur(10px)',
@@ -136,7 +136,7 @@ const AdminDashboardHome: React.FC = () => {
             <div className="card-body">
               <div className="d-flex justify-content-between">
                 <div>
-                  <h6 className="card-title" style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: '0.85rem' }}>Total Lawyers</h6>
+                  <h6 className="card-title" style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>Total Lawyers</h6>
                   <h2 className="mb-0" style={{ fontSize: '2rem', fontWeight: 700 }}>{stats.totalLawyers}</h2>
                 </div>
                 <div className="align-self-center">
@@ -148,7 +148,7 @@ const AdminDashboardHome: React.FC = () => {
         </div>
 
         <div className="col-md-3 mb-3">
-          <div className="card text-white" style={{
+          <div className="card admin-stat" style={{
             background: 'linear-gradient(135deg, rgba(251, 191, 36, 0.2), rgba(245, 158, 11, 0.2))',
             border: '1px solid rgba(251, 191, 36, 0.3)',
             backdropFilter: 'blur(10px)',
@@ -158,7 +158,7 @@ const AdminDashboardHome: React.FC = () => {
             <div className="card-body">
               <div className="d-flex justify-content-between">
                 <div>
-                  <h6 className="card-title" style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: '0.85rem' }}>Pending Verifications</h6>
+                  <h6 className="card-title" style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>Pending Verifications</h6>
                   <h2 className="mb-0" style={{ fontSize: '2rem', fontWeight: 700 }}>{stats.pendingVerifications}</h2>
                 </div>
                 <div className="align-self-center">
@@ -170,9 +170,9 @@ const AdminDashboardHome: React.FC = () => {
         </div>
 
         <div className="col-md-3 mb-3">
-          <div className="card text-white" style={{
-            background: 'linear-gradient(135deg, rgba(124, 93, 255, 0.2), rgba(139, 92, 246, 0.2))',
-            border: '1px solid rgba(124, 93, 255, 0.3)',
+          <div className="card admin-stat" style={{
+            background: 'linear-gradient(135deg, #daeae5, rgba(139, 92, 246, 0.2))',
+            border: '1px solid #daeae5',
             backdropFilter: 'blur(10px)',
             boxShadow: '0 8px 24px rgba(0, 0, 0, 0.2)',
             transition: 'all 0.3s ease'
@@ -180,7 +180,7 @@ const AdminDashboardHome: React.FC = () => {
             <div className="card-body">
               <div className="d-flex justify-content-between">
                 <div>
-                  <h6 className="card-title" style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: '0.85rem' }}>Total Chats</h6>
+                  <h6 className="card-title" style={{ color: 'var(--muted)', fontSize: '0.85rem' }}>Total Chats</h6>
                   <h2 className="mb-0" style={{ fontSize: '2rem', fontWeight: 700 }}>{stats.totalChats}</h2>
                 </div>
                 <div className="align-self-center">
@@ -196,30 +196,30 @@ const AdminDashboardHome: React.FC = () => {
       <div className="row mb-4">
         <div className="col-md-6 mb-3">
           <div className="card" style={{
-            background: 'rgba(255, 255, 255, 0.02)',
-            border: '1px solid rgba(255, 255, 255, 0.06)',
+            background: '#fff',
+            border: '1px solid var(--line)',
             backdropFilter: 'blur(10px)',
             boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)'
           }}>
             <div className="card-body text-center">
-              <i className="fas fa-file-alt fa-3x mb-3" style={{ color: '#5dd0ff' }}></i>
-              <h4 style={{ color: 'rgba(255, 255, 255, 0.95)', fontSize: '2rem', fontWeight: 700 }}>{stats.totalTemplates}</h4>
-              <p className="mb-0" style={{ color: 'rgba(255, 255, 255, 0.6)' }}>Legal Templates</p>
+              <i className="fas fa-file-alt fa-3x mb-3" style={{ color: '#086b5e' }}></i>
+              <h4 style={{ color: 'var(--ink)', fontSize: '2rem', fontWeight: 700 }}>{stats.totalTemplates}</h4>
+              <p className="mb-0" style={{ color: 'var(--muted)' }}>Legal Templates</p>
             </div>
           </div>
         </div>
 
         <div className="col-md-6 mb-3">
           <div className="card" style={{
-            background: 'rgba(255, 255, 255, 0.02)',
-            border: '1px solid rgba(255, 255, 255, 0.06)',
+            background: '#fff',
+            border: '1px solid var(--line)',
             backdropFilter: 'blur(10px)',
             boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)'
           }}>
             <div className="card-body text-center">
-              <i className="fas fa-folder fa-3x mb-3" style={{ color: '#7c5dff' }}></i>
-              <h4 style={{ color: 'rgba(255, 255, 255, 0.95)', fontSize: '2rem', fontWeight: 700 }}>{stats.totalDocuments}</h4>
-              <p className="mb-0" style={{ color: 'rgba(255, 255, 255, 0.6)' }}>Documents</p>
+              <i className="fas fa-folder fa-3x mb-3" style={{ color: '#135655' }}></i>
+              <h4 style={{ color: 'var(--ink)', fontSize: '2rem', fontWeight: 700 }}>{stats.totalDocuments}</h4>
+              <p className="mb-0" style={{ color: 'var(--muted)' }}>Documents</p>
             </div>
           </div>
         </div>
@@ -227,16 +227,16 @@ const AdminDashboardHome: React.FC = () => {
 
       {/* Recent Activity */}
       <div className="card" style={{
-        background: 'rgba(255, 255, 255, 0.02)',
-        border: '1px solid rgba(255, 255, 255, 0.06)',
+        background: '#fff',
+        border: '1px solid var(--line)',
         backdropFilter: 'blur(10px)',
         boxShadow: '0 4px 16px rgba(0, 0, 0, 0.2)'
       }}>
         <div className="card-header" style={{ 
-          background: 'rgba(255, 255, 255, 0.03)',
-          borderBottom: '1px solid rgba(255, 255, 255, 0.06)'
+          background: '#fff',
+          borderBottom: '1px solid var(--line)'
         }}>
-          <h5 className="mb-0" style={{ color: 'rgba(255, 255, 255, 0.95)' }}>Recent Activity</h5>
+          <h5 className="mb-0" style={{ color: 'var(--ink)' }}>Recent Activity</h5>
         </div>
         <div className="card-body">
           {stats.recentActivity && stats.recentActivity.length > 0 ? (
@@ -245,21 +245,21 @@ const AdminDashboardHome: React.FC = () => {
                 <div key={index} className="list-group-item d-flex justify-content-between align-items-start" style={{
                   background: 'transparent',
                   border: 'none',
-                  borderBottom: index < stats.recentActivity.length - 1 ? '1px solid rgba(255, 255, 255, 0.06)' : 'none',
+                  borderBottom: index < stats.recentActivity.length - 1 ? '1px solid var(--line)' : 'none',
                   padding: '1rem 0'
                 }}>
                   <div className="ms-2 me-auto">
-                    <div className="fw-bold" style={{ color: 'rgba(255, 255, 255, 0.9)' }}>{activity.type}</div>
-                    <p className="mb-1" style={{ color: 'rgba(255, 255, 255, 0.7)' }}>{activity.description}</p>
+                    <div className="fw-bold" style={{ color: 'var(--ink)' }}>{activity.type}</div>
+                    <p className="mb-1" style={{ color: 'var(--muted)' }}>{activity.description}</p>
                   </div>
-                  <small style={{ color: 'rgba(255, 255, 255, 0.5)' }}>
+                  <small style={{ color: 'var(--muted)' }}>
                     {new Date(activity.timestamp).toLocaleDateString()}
                   </small>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="text-center mb-0" style={{ color: 'rgba(255, 255, 255, 0.5)' }}>No recent activity</p>
+            <p className="text-center mb-0" style={{ color: 'var(--muted)' }}>No recent activity</p>
           )}
         </div>
       </div>
