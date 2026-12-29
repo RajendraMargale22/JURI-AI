@@ -1,4 +1,6 @@
+import re
 from typing import Dict, List
+from jury_v2.employment import EXIT
 
 REQUIRED_CLAUSES = {
     "Parties": [
@@ -31,7 +33,8 @@ HIGH_RISK_TERMS = [
 
 
 def _contains_any(text_lower: str, patterns: List[str]) -> bool:
-    return any(pattern in text_lower for pattern in patterns)
+    return any(re.search(r"\bnda\b", text_lower) if pattern == "nda" else pattern in text_lower
+               for pattern in patterns)
 
 
 def analyze_contract_native(contract_text: str) -> Dict:
@@ -41,7 +44,9 @@ def analyze_contract_native(contract_text: str) -> Dict:
     missing_clauses: List[str] = []
 
     for clause, keywords in REQUIRED_CLAUSES.items():
-        if _contains_any(text_lower, keywords):
+        if _contains_any(text_lower, keywords) or (
+            clause == "Termination" and EXIT.search(" ".join(text_lower.split()))
+        ):
             key_clauses_found.append(clause)
         else:
             missing_clauses.append(clause)

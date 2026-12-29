@@ -1,0 +1,6 @@
+Fictional SaaS agreement | Crescent
+
+1. An account closes when the subscription ends.
+2. Data can be viewed online while the account is active.
+3. At that point all files are purged immediately without a retrieval period.
+4. The host can increase rates without consent during an active term.

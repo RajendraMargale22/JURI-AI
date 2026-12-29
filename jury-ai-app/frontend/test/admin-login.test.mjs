@@ -57,10 +57,54 @@ test('admin signs in, refreshes and navigates all admin sections', { timeout: 90
   await page.reload();
   await page.getByText('Dashboard Overview').waitFor();
 
+  // The test API starts with empty lists. Keep its auth checks and supply sample rows.
+  const createdAt = '2026-06-23T12:00:00';
+  const person = { _id: '1', username: 'Test Admin', email, createdAt };
+  const tables = {
+    users: {
+      headings: ['User', 'Role', 'Status', 'Verified', 'Created', 'Last Login', 'Actions'],
+      row: { ...person, role: 'admin', status: 'active', isVerified: true }
+    },
+    lawyers: {
+      headings: ['Lawyer', 'License', 'Experience', 'Specializations', 'Status', 'Applied', 'Actions'],
+      row: { ...person, username: 'Test Lawyer', experience: 5, specializations: ['Employment'] }
+    },
+    templates: {
+      headings: ['Template', 'Category', 'Status', 'Downloads', 'Created By', 'Created', 'Actions'],
+      row: { _id: '2', title: 'Shipping Policy', description: 'Delivery terms', createdAt,
+        category: 'Sales Documents and Forms', isActive: true, downloads: 4, createdBy: 'System' }
+    }
+  };
+  await page.route(/\/api\/admin\/(users|lawyers|templates)(\?|$)/, async route => {
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const section = new URL(route.request().url()).pathname.split('/').pop();
+    const rows = [tables[section].row];
+    const data = section === 'templates' ? rows : { [section]: rows, totalPages: 1 };
+    await route.fulfill({ response, json: { success: true, data, ...(!Array.isArray(data) && data) } });
+  });
   for (const section of ['users', 'lawyers', 'templates', 'settings']) {
     const loaded = page.waitForResponse(res => res.url().startsWith(url + '/api/admin/' + section));
     await page.locator('nav a[href="/admin/' + section + '"]').click();
     await loaded;
+    if (!tables[section]) continue;
+    const table = page.locator('.admin-space table.table-hover');
+    await table.locator('tbody tr').first().waitFor();
+    assert.deepEqual(await table.getByRole('columnheader').allTextContents(), tables[section].headings);
+    await table.getByText('23 Jun 2026', { exact: true }).waitFor();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const bounds = await table.evaluate(el => Array.from(el.rows, row =>
+        Array.from(row.cells, cell => {
+          const { left, right } = cell.getBoundingClientRect();
+          return [left, right];
+        })
+      ));
+      for (const cells of bounds.slice(1)) {
+        assert.deepEqual(cells, bounds[0], section + ' columns at ' + width + 'px');
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
   }
   assert.ok(adminRequests.includes('/api/admin/dashboard'));
   assert.deepEqual(errors, []);

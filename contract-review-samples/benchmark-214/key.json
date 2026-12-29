@@ -1,0 +1,122 @@
+{
+  "01-Atlas-Reef": {
+    "type": "Employment",
+    "labels": {
+      "2": "equipment_cost",
+      "4": "timekeeping"
+    }
+  },
+  "02-Westvale": {
+    "type": "Employment",
+    "labels": {
+      "3": "forced_transfer"
+    }
+  },
+  "03-Lattice": {
+    "type": "Employment",
+    "labels": {
+      "3": "inaccessible_notice",
+      "4": "appeal_penalty"
+    }
+  },
+  "04-Opal-Gate": {
+    "type": "Employment",
+    "labels": {
+      "2": "equity_buyback",
+      "3": "leave_loss"
+    }
+  },
+  "05-Olive-Beam": {
+    "type": "Employment",
+    "labels": {
+      "2": "broad_ip",
+      "3": "household_data"
+    }
+  },
+  "06-Tern": {
+    "type": "Employment",
+    "labels": {
+      "2": "training_recovery",
+      "3": "rolling_bond"
+    }
+  },
+  "07-Hemlock": {
+    "type": "Employment",
+    "labels": {}
+  },
+  "08-Meadow": {
+    "type": "Employment",
+    "labels": {}
+  },
+  "09-Crescent": {
+    "type": "SaaS",
+    "labels": {
+      "3": "data_loss",
+      "4": "price_change"
+    }
+  },
+  "10-Sundial": {
+    "type": "SaaS",
+    "labels": {
+      "3": "renewal_portal"
+    }
+  },
+  "11-Cinder": {
+    "type": "SaaS",
+    "labels": {}
+  },
+  "12-Pond": {
+    "type": "Consulting",
+    "labels": {
+      "3": "pay_if_paid",
+      "4": "rework"
+    }
+  },
+  "13-Larch": {
+    "type": "Consulting",
+    "labels": {
+      "3": "liability_context",
+      "4": "rejection"
+    }
+  },
+  "14-Quartzline": {
+    "type": "Supplier",
+    "labels": {
+      "2": "liability_context",
+      "4": "transit_risk"
+    }
+  },
+  "15-Thistle": {
+    "type": "Supplier",
+    "labels": {}
+  },
+  "16-Cairn": {
+    "type": "Loan",
+    "labels": {
+      "2": "default",
+      "3": "debit"
+    }
+  },
+  "17-Indus": {
+    "type": "Loan",
+    "labels": {}
+  },
+  "18-Bell": {
+    "type": "Lease",
+    "labels": {
+      "2": "deposit",
+      "3": "entry"
+    }
+  },
+  "19-Estuary": {
+    "type": "NDA",
+    "labels": {
+      "2": "public_secrecy",
+      "3": "improvements"
+    }
+  },
+  "20-Poppy": {
+    "type": "NDA",
+    "labels": {}
+  }
+}

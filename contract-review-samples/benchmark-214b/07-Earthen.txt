@@ -1,0 +1,7 @@
+Fictional Software services agreement | Earthen
+
+1. The vendor provides a hosted ledger for retail outlets.
+2. The aggregate liability of either party under this agreement shall not exceed the fees paid in the preceding twelve months.
+3. Customers may designate three account administrators.
+4. The limits in section 2 shall not apply to any liability arising from a breach of the confidentiality obligations of either party.
+5. Upon subscription expiry all uploaded files and backups are permanently deleted without an export period.

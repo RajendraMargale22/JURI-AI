@@ -5,9 +5,11 @@ import 'react-toastify/dist/ReactToastify.css';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 
+import './App.css';
+
 // Components
 import HomePage from './pages/HomePage';
-import AdminDashboard from './pages/admin/AdminDashboard';
+
 import ChatPage from './pages/ChatPage';
 import ContractReviewPage from './pages/ContractReviewPage';
 import TemplatesPage from './pages/TemplatesPage';
@@ -17,10 +19,13 @@ import ResetPasswordPage from './pages/ResetPasswordPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
 import { AuthProvider } from './contexts/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
-import AuthModal from './components/AuthModal';
-import Footer from './components/Footer';
+import SiteFrame from './components/SiteFrame';
+import { WorkspaceProvider } from './contexts/Workspace';
+import BriefPage from './pages/BriefPage';
 
-import './App.css';
+
+const AuthModal=React.lazy(()=>import('./components/AuthModal'));
+const AdminDashboard=React.lazy(()=>import('./pages/admin/AdminDashboard'));
 
 function App() {
   const [authModal, setAuthModal] = useState<{ open: boolean; mode: 'login' | 'register' }>({
@@ -40,7 +45,10 @@ function App() {
     <AuthProvider>
       <Router>
         <div className="App">
+          <WorkspaceProvider>
+          <SiteFrame openAuthModal={openAuthModal}>
           <Routes>
+            <Route path="/brief" element={<ProtectedRoute openAuthModal={openAuthModal}><BriefPage /></ProtectedRoute>} />
             <Route path="/" element={<HomePage openAuthModal={openAuthModal} />} />
             {/* Legacy routes — show homepage and auto-open auth modal */}
             <Route path="/login" element={<HomePage openAuthModal={openAuthModal} autoOpenAuth="login" />} />
@@ -77,19 +85,23 @@ function App() {
               path="/admin/*"
               element={
                 <ProtectedRoute requiredRole="admin" openAuthModal={openAuthModal}>
-                  <AdminDashboard />
+                  <React.Suspense fallback={<p className="p-4" role="status">Loading dashboard…</p>}><AdminDashboard /></React.Suspense>
                 </ProtectedRoute>
               }
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </SiteFrame>
+          </WorkspaceProvider>
 
           {/* Global Auth Modal */}
+          {authModal.open && <React.Suspense fallback={<div role="status" className="text-center">Loading sign in…</div>}>
           <AuthModal
             isOpen={authModal.open}
             onClose={closeAuthModal}
             initialMode={authModal.mode}
           />
+          </React.Suspense>}
 
           <ToastContainer
             position="top-right"
@@ -101,9 +113,8 @@ function App() {
             pauseOnFocusLoss
             draggable
             pauseOnHover
-            theme="dark"
+            theme="light"
           />
-          <Footer />
         </div>
       </Router>
     </AuthProvider>

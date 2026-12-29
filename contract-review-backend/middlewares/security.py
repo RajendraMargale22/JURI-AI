@@ -1,15 +1,20 @@
 import os
 import time
 from collections import defaultdict, deque
+from pathlib import Path
 from threading import BoundedSemaphore, Lock
 from typing import Optional
 
+from dotenv import dotenv_values
 from fastapi import Depends, Header, HTTPException, Request
 
 
 def _load_api_keys() -> set[str]:
-    raw = os.getenv("CONTRACT_REVIEW_API_KEYS", "")
-    return {item.strip() for item in raw.split(",") if item.strip()}
+    raw = os.getenv("CONTRACT_REVIEW_API_KEYS")
+    if raw is None and os.getenv("APP_ENV", "development") == "development":
+        config = dotenv_values(Path(__file__).resolve().parents[1] / ".env", interpolate=False)
+        raw = config.get("CONTRACT_REVIEW_API_KEYS")
+    return {item.strip() for item in (raw or "").split(",") if item.strip()}
 
 
 _ALLOWED_API_KEYS = _load_api_keys()

@@ -99,9 +99,52 @@ def archive_check(parts, text):
     return finding('peak_capacity', 'high', refs, message, action, calculation=calculation)
 
 
+# Only link a deadline and a lockout when both can be traced to the
+# same channel. An alternative delivery route or a paused clock matters.
+CHANNELS = {
+    'inbox': r'(?:staff|work|corporate|company|employee|internal) (?:e-?mail|inbox|mailbox)',
+    'portal': r'(?:employee|staff|hr|company|work|internal) (?:portal|intranet)',
+}
+
+
+def notice_lockout(parts):
+    normalized = [(ref, body.lower()) for ref, body in parts]
+    for channel in CHANNELS.values():
+        notices, blocks, deadlines = [], [], []
+        for ref, body in normalized:
+            if re.search(channel, body):
+                if (re.search(r'\b(?:notices?|warnings?|communications?|messages?)\b', body)
+                        and re.search(r'(?:deemed|considered|treated as|counts? as) (?:duly )?(?:delivered|received|served|service)', body)
+                        and not re.search(r'\b(?:not|never) (?:be )?(?:deemed|considered|treated)', body)):
+                    notices.append(ref)
+                if (re.search(r'\b(?:suspension|suspended|termination|dismissal|departure|exit|leave)\b', body)
+                        and re.search(r'\b(?:access .{0,75}(?:ends?|stops?|ceases?|revoked|removed|blocked)|'
+                                      r'disabled|deactivated|inaccessible|locked out|cut off|lose access)\b', body)
+                        and not re.search(r'\b(?:not|never) (?:be )?(?:disabled|revoked|blocked|removed|deactivated)', body)):
+                    blocks.append(ref)
+            if (re.search(r'\b(?:dispute|appeal|object|contest|challenge|respond|objection)\w*\b', body)
+                    and re.search(r'\b(?:\d{1,3}|one|two|three|five|seven) (?:business |calendar )?(?:hours?|days?)\b', body)
+                    and re.search(r'\b(?:from|after|of|following|upon) (?:the |deemed )?(?:delivery|service|posting|notice|receipt)\b', body)):
+                deadlines.append(ref)
+        if not (len(notices) == len(blocks) == len(deadlines) == 1):
+            continue
+        refs = list(dict.fromkeys(notices + blocks + deadlines))
+        context = ' '.join(body for ref, body in normalized if ref in refs or
+                           re.search(r'notice|deadline|appeal|dispute|objection', body))
+        if re.search(r'(?:also|alternatively|instead|copy).{0,60}(?:personal (?:email|e-mail|address)|registered post)|'
+                     r'(?:clock|period|deadline).{0,40}(?:paused|suspended until|tolled|starts only)|'
+                     r'(?:actual|confirmed) receipt|until access is restored', context):
+            continue
+        yield finding('inaccessible_notice', 'high', refs,
+                      'A response deadline may run while access to the designated notice channel is blocked.',
+                      'Require an accessible second channel and start the deadline on confirmed receipt.')
+        return
+
+
 def check(clauses):
     parts = [(ref, ' '.join(body.split())) for ref, body in clauses]
     text = '\n'.join(body for _, body in parts)
+    yield from notice_lockout(parts)
     archive = archive_check(parts, text)
     if archive:
         yield archive
@@ -110,7 +153,7 @@ def check(clauses):
         'deadline': r'(?:non[- ]?renewal|cancellation|opt[- ]?out) notice (?:must be (?:received|given|sent)|is due) (?:at least )?(\d{1,4}) days before (?:expiry|expiration|renewal)',
         'price': r'(?:price|fee) (?:increase|change)s? (?:will be|are|shall be) (?:announced|disclosed|notified) (?:only )?(\d{1,4}) days before (?:expiry|expiration|renewal)',
         'portal': r'(?:only|sole) (?:cancellation|non[- ]?renewal) (?:portal|channel) opens (?:only )?(\d{1,4}) days before (?:expiry|expiration|renewal)',
-        'cap': r'\b(?:aggregate |total )?liability (?:for damages )?(?:is limited to|shall not exceed|is capped at)\b',
+        'cap': r'\b(?:aggregate |total )?liability (?:for damages )?(?:is limited to|shall be limited to|shall not exceed|is capped at)\b',
         'exception': r'\b(?:this |the )?(?:liability )?(?:cap|limit|limitation) (?:does not apply to|excludes|shall not apply to) ([^.\n]{3,150})',
     }
     hits = {}
@@ -119,6 +162,21 @@ def check(clauses):
                    if not re.search(r'\b(?:not|never)\s*$', part[max(0, m.start()-10):m.start()], re.I)]
         if len(matches) == 1:
             hits[k] = matches[0]
+    # Explicit references back to a unique ceiling, including short exceptions
+    # where the subject appears before the pointer to the limit.
+    if 'cap' in hits and 'exception' not in hits:
+        cap_ref = hits['cap'][0]
+        start = next(i for i, (ref, _) in enumerate(parts) if ref == cap_ref)
+        outside = (r'\b(?:nothing (?:in (?:this|the) agreement |herein )?(?:shall )?(?:limits?|restricts?) liability for '
+                   r'|(?:the |these )?(?:foregoing |above )?(?:limits|limitations|caps) (?:shall |do )?not apply to )'
+                   r'([^.\n]{3,150})|(?:^|[.]\s+)(?:\d+[.)]?\s+)?([a-z][a-z -]{2,80}?) '
+                   r'(?:falls?|stands?|remains?|sits?) outside (?:that|this|the above) (?:ceiling|limit|cap)\b')
+        for ref, text in parts[start+1:start+7]:
+            match = re.search(outside, text, re.I)
+            if match and not re.search(r'\b(?:never|not|no)\b', match[2] or '', re.I):
+                yield finding('cap_exception', 'medium', [cap_ref, ref],
+                              f'Check what sits outside the stated liability limit ({match[1] or match[2]}).',
+                              'Check for a separate ceiling and confirm the scope of this exception.')
     if 'cap' in hits and 'exception' in hits:
         ref, exc = hits['exception']
         yield finding('cap_exception', 'medium', [hits['cap'][0], ref],

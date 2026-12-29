@@ -53,11 +53,12 @@
 .cr-work .high {--tone:#a5392b; --paper:#fff2ed;}
 .cr-work .medium {--tone:#855008; --paper:#fff7e2;}
 .cr-work .low {--tone:#16644e; --paper:#edf9f2;}
+.cr-work .needs_review {--tone:#435376; --paper:#edf1fa;}
 .cr-work .cr-overview {flex-wrap:wrap;}
 .cr-work .cr-overview h2::first-letter {text-transform:uppercase;}
 .cr-work .cr-meter {background:var(--paper); color:var(--tone); border-radius:14px; padding:13px 18px;}
 .cr-work .cr-meter b {font: bold 32px Georgia,serif;}
-.cr-work .cr-counts {margin-left:auto;}
+.cr-work .cr-counts {margin-left:auto; flex-wrap:wrap; gap:6px;}
 .cr-work .cr-counts button {padding:8px 16px; text-transform:capitalize; font-size:13px;}
 .cr-work .cr-counts strong {font-size:23px; display:block; color:var(--tone);}
 .cr-work .cr-tabs {margin:23px 0; gap:18px; border-bottom:1px solid var(--line); flex-wrap:wrap;}

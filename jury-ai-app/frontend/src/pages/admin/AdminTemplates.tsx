@@ -1,4 +1,5 @@
 import { apiBaseUrl } from '../../services/api';
+import { formatAdminDate } from './formatAdminDate';
 import React, { useState, useEffect } from 'react';
 
 interface Template {
@@ -221,14 +222,14 @@ const AdminTemplates: React.FC = () => {
       <div className="row mb-4">
         <div className="col-md-3">
           <div className="card" style={{
-            background: 'linear-gradient(135deg, rgba(93, 208, 255, 0.15), rgba(93, 208, 255, 0.05))',
-            border: '1px solid rgba(93, 208, 255, 0.3)',
+            background: 'linear-gradient(135deg, #edf6f3, #edf6f3)',
+            border: '1px solid #daeae5',
             backdropFilter: 'blur(10px)'
           }}>
             <div className="card-body text-center">
-              <i className="fas fa-file-alt fa-2x mb-2" style={{color: '#5dd0ff'}}></i>
-              <h3 style={{color: '#5dd0ff', marginBottom: '0.25rem'}}>{templates.length}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Total Templates</p>
+              <i className="fas fa-file-alt fa-2x mb-2" style={{color: '#086b5e'}}></i>
+              <h3 style={{color: '#086b5e', marginBottom: '0.25rem'}}>{templates.length}</h3>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Total Templates</p>
             </div>
           </div>
         </div>
@@ -241,20 +242,20 @@ const AdminTemplates: React.FC = () => {
             <div className="card-body text-center">
               <i className="fas fa-check fa-2x mb-2" style={{color: '#22c55e'}}></i>
               <h3 style={{color: '#22c55e', marginBottom: '0.25rem'}}>{templates.filter(t => t.isActive).length}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Active</p>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Active</p>
             </div>
           </div>
         </div>
         <div className="col-md-3">
           <div className="card" style={{
-            background: 'linear-gradient(135deg, rgba(124, 93, 255, 0.15), rgba(124, 93, 255, 0.05))',
-            border: '1px solid rgba(124, 93, 255, 0.3)',
+            background: 'linear-gradient(135deg, #edf6f3, #edf6f3)',
+            border: '1px solid #daeae5',
             backdropFilter: 'blur(10px)'
           }}>
             <div className="card-body text-center">
-              <i className="fas fa-download fa-2x mb-2" style={{color: '#7c5dff'}}></i>
-              <h3 style={{color: '#7c5dff', marginBottom: '0.25rem'}}>{templates.reduce((sum, t) => sum + t.downloads, 0)}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Total Downloads</p>
+              <i className="fas fa-download fa-2x mb-2" style={{color: '#135655'}}></i>
+              <h3 style={{color: '#135655', marginBottom: '0.25rem'}}>{templates.reduce((sum, t) => sum + t.downloads, 0)}</h3>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Total Downloads</p>
             </div>
           </div>
         </div>
@@ -267,7 +268,7 @@ const AdminTemplates: React.FC = () => {
             <div className="card-body text-center">
               <i className="fas fa-folder fa-2x mb-2" style={{color: '#fbbf24'}}></i>
               <h3 style={{color: '#fbbf24', marginBottom: '0.25rem'}}>{new Set(templates.map(t => t.category)).size}</h3>
-              <p className="mb-0" style={{color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.875rem'}}>Categories</p>
+              <p className="mb-0" style={{color: 'var(--muted)', fontSize: '0.875rem'}}>Categories</p>
             </div>
           </div>
         </div>
@@ -278,7 +279,7 @@ const AdminTemplates: React.FC = () => {
           className="btn"
           onClick={() => setShowCreateModal(true)}
           style={{
-            background: 'linear-gradient(135deg, #5dd0ff, #7c5dff)',
+            background: 'linear-gradient(135deg, #086b5e, #135655)',
             border: 'none',
             color: 'white',
             padding: '0.75rem 1.5rem',
@@ -292,8 +293,8 @@ const AdminTemplates: React.FC = () => {
 
       {/* Filters */}
       <div className="card mb-4" style={{
-        background: 'rgba(255, 255, 255, 0.02)',
-        border: '1px solid rgba(255, 255, 255, 0.06)',
+        background: '#fff',
+        border: '1px solid var(--line)',
         backdropFilter: 'blur(10px)'
       }}>
         <div className="card-body">
@@ -350,8 +351,8 @@ const AdminTemplates: React.FC = () => {
 
       {/* Templates Table */}
       <div className="card" style={{
-        background: 'rgba(255, 255, 255, 0.02)',
-        border: '1px solid rgba(255, 255, 255, 0.06)',
+        background: '#fff',
+        border: '1px solid var(--line)',
         backdropFilter: 'blur(10px)'
       }}>
         <div className="card-body">
@@ -361,14 +362,13 @@ const AdminTemplates: React.FC = () => {
                 <table className="table table-hover">
                   <thead>
                     <tr>
-                      <th></th>
-                      <th>Template</th>
-                      <th>Category</th>
-                      <th>Status</th>
-                      <th>Downloads</th>
-                      <th>Created By</th>
-                      <th>Created</th>
-                      <th>Actions</th>
+                      <th scope="col">Template</th>
+                      <th scope="col">Category</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Downloads</th>
+                      <th scope="col">Created By</th>
+                      <th scope="col">Created</th>
+                      <th scope="col">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -402,12 +402,12 @@ const AdminTemplates: React.FC = () => {
                           </div>
                         </td>
                         <td>
-                          <span className="badge bg-info">
+                          <span className="badge download-count">
                             {template.downloads}
                           </span>
                         </td>
                         <td>{getCreatorName(template.createdBy)}</td>
-                        <td>{new Date(template.createdAt).toLocaleDateString()}</td>
+                        <td className="text-nowrap">{formatAdminDate(template.createdAt)}</td>
                         <td>
                           <div className="btn-group btn-group-sm">
                             <button

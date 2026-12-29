@@ -1,0 +1,6 @@
+Fictional Supplier agreement | Thistle
+
+1. The parties agree a cap on damages equal to the last six invoices.
+2. Every claim including warranty claims counts towards this ceiling.
+3. Unit prices stay fixed for accepted orders.
+4. No change is effective unless both parties sign.

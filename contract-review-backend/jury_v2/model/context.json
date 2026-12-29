@@ -1,0 +1,58 @@
+{
+  "source": "CUAD v1",
+  "sha256": "4da237bec677bf5b02212d523857cd57a801adde60e8021de063c8cc06823720",
+  "classes": [
+    "other",
+    "limit",
+    "uncapped"
+  ],
+  "train_contracts": 378,
+  "test_contracts": 94,
+  "training_counts": [
+    5405,
+    394,
+    115
+  ],
+  "held_out_confusion_actual_by_predicted": [
+    [
+      1462,
+      3,
+      0
+    ],
+    [
+      17,
+      95,
+      1
+    ],
+    [
+      1,
+      8,
+      25
+    ]
+  ],
+  "pair_threshold": -0.3893170565342128,
+  "training_pairs": [
+    1162,
+    160
+  ],
+  "derived_pair_confusion": [
+    [
+      325,
+      29
+    ],
+    [
+      4,
+      32
+    ]
+  ],
+  "linked_confusion": [
+    [
+      352,
+      2
+    ],
+    [
+      22,
+      14
+    ]
+  ]
+}

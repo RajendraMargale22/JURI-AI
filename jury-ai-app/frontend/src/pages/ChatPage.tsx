@@ -1,22 +1,10 @@
+import { useWorkspace, type Message, type ChatSession } from '../contexts/Workspace';
+import './Chat.css';
 import { apiBaseUrl } from '../services/api';
 import React, { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+
 import { toast } from 'react-toastify';
 import { useAuth } from '../contexts/AuthContext';
-
-interface Message {
-  id: string;
-  sender: 'user' | 'ai';
-  message: string;
-  timestamp: Date;
-}
-
-interface ChatSession {
-  id: string;
-  title: string;
-  messages: Message[];
-  createdAt: Date;
-}
 
 const CHATBOT_API_URL = process.env.REACT_APP_CHATBOT_API_URL || 'http://localhost:8000';
 
@@ -41,16 +29,14 @@ const renderAiMessage = (content: string): React.ReactNode => {
 const ChatPage: React.FC = () => {
   const { user } = useAuth();
   const canUploadKnowledgeBase = user?.canPublishLegalContent === true;
-  const [message, setMessage] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
+  const {draft:message,setDraft:setMessage, chatHistory,setChatHistory,currentChatId,setCurrentChatId,
+    isTyping,setIsTyping}=useWorkspace();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [currentChatId, setCurrentChatId] = useState<string | null>(null);
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [uploadingDB, setUploadingDB] = useState(false);
   const [chatEnabled, setChatEnabled] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dbFileInputRef = useRef<HTMLInputElement>(null);
-  const [chatHistory, setChatHistory] = useState<ChatSession[]>([]);
   const currentChat = chatHistory.find(chat => chat.id === currentChatId);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -72,7 +58,7 @@ const ChatPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    scrollToBottom();
+    if (currentChat) scrollToBottom();
   }, [currentChat?.messages]);
 
   const scrollToBottom = () => {
@@ -129,7 +115,7 @@ const ChatPage: React.FC = () => {
   };
 
   const newChat = () => {
-    setCurrentChatId(null);
+    setCurrentChatId(null); setMessage(''); setSidebarOpen(false); removeAttachment();
   };
 
   const loadChat = (chat: ChatSession) => {
@@ -147,14 +133,11 @@ const ChatPage: React.FC = () => {
   const handleFileAttach = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      // Validate file type (PDF, DOC, DOCX, TXT)
-      const allowedTypes = ['application/pdf', 'application/msword', 
-                           'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-                           'text/plain'];
-      if (allowedTypes.includes(file.type)) {
+      if (/\.(pdf|docx|txt|md)$/i.test(file.name) && file.size > 0 && file.size <= 10 * 1024 * 1024) {
         setAttachedFile(file);
       } else {
-        alert('Please upload a PDF, DOC, DOCX, or TXT file');
+        setAttachedFile(null);
+        toast.error('Choose a PDF, DOCX, TXT or Markdown file up to 10 MB.');
         if (fileInputRef.current) {
           fileInputRef.current.value = '';
         }
@@ -183,7 +166,7 @@ const ChatPage: React.FC = () => {
 
     setUploadingDB(true);
     const formData = new FormData();
-    
+
     // Add all selected files
     Array.from(files).forEach(file => {
       formData.append('files', file);
@@ -208,7 +191,7 @@ const ChatPage: React.FC = () => {
       }
 
       const data = await response.json();
-      
+
       // Show success message with processing info
       alert(
         `✅ Upload Started!\n\n` +
@@ -216,7 +199,7 @@ const ChatPage: React.FC = () => {
         `Processing happens in the background - you can continue chatting!\n\n` +
         `The AI will have access to these documents once processing completes (usually 1-2 minutes).`
       );
-      
+
       if (dbFileInputRef.current) {
         dbFileInputRef.current.value = '';
       }
@@ -229,49 +212,30 @@ const ChatPage: React.FC = () => {
   };
 
   return (
-    <div className="vh-100 d-flex flex-column">
-      {/* Header */}
-      <nav className="navbar" style={{ background: 'rgba(15,23,42,0.95)', borderBottom: '1px solid rgba(255,255,255,0.06)', backdropFilter: 'blur(12px)' }}>
-        <div className="container-fluid">
-          <div className="d-flex align-items-center">
-            <button
-              className="btn btn-outline-light me-3"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-            >
-              <i className="fas fa-bars"></i>
-            </button>
-            <Link className="navbar-brand" to="/">
-              <i className="fas fa-balance-scale me-2"></i>
-              Jury AI
-            </Link>
-          </div>
-          <div className="d-flex align-items-center">
-            <Link to="/" className="btn btn-outline-light home-nav-btn">
-              <i className="fas fa-home"></i> Home
-            </Link>
-          </div>
-        </div>
-      </nav>
-
-      <div className="flex-grow-1 d-flex overflow-hidden">
-        {/* Sidebar */}
-        <div className={`${sidebarOpen ? 'd-block' : 'd-none d-lg-block'}`} style={{ width: '300px', background: 'rgba(255,255,255,0.02)', borderRight: '1px solid rgba(255,255,255,0.06)' }}>
-          <div className="p-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
+    <main className="j-chat site-width">
+      <div className="j-between chat-title">
+        <div><div className="j-kicker">Research workspace</div><h1>AI chat</h1></div>
+        <button className="j-button light chat-history-toggle" aria-expanded={sidebarOpen} onClick={()=>setSidebarOpen(!sidebarOpen)}>
+          {sidebarOpen?'Close history':'History'}</button>
+      </div>
+      <div className="chat-split">
+        <div className={'chat-side j-panel'+(sidebarOpen?' expanded':'')}>
+          <div className="p-3" style={{ borderBottom: '1px solid var(--line)' }}>
             <div className="d-flex justify-content-between align-items-center">
-              <h5 className="mb-0" style={{ color: '#e2e8f0', fontSize: 15 }}>
-                <i className="fas fa-history me-2" style={{ color: '#5dd0ff' }}></i>
+              <h5 className="mb-0" style={{ color: 'var(--ink)', fontSize: 15 }}>
+                <i className="fas fa-history me-2" style={{ color: '#086b5e' }}></i>
                 Chat History
               </h5>
-              <button className="btn btn-sm" onClick={newChat} style={{ background: 'linear-gradient(135deg, #5dd0ff, #7c5dff)', color: '#fff', border: 'none', borderRadius: 8, fontSize: 12 }}>
+              <button className="btn btn-sm" onClick={newChat} style={{ background: 'var(--primary)', color: '#fff', border: 'none', borderRadius: 8, fontSize: 12 }}>
                 <i className="fas fa-plus"></i> New
               </button>
             </div>
           </div>
-          
+
           {/* Database Upload Section */}
-          <div className="p-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.02)' }}>
-            <h6 className="mb-2" style={{ color: 'rgba(255,255,255,0.5)', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              <i className="fas fa-database me-2" style={{ color: '#7c5dff' }}></i>
+          <div className="p-3" style={{ borderBottom: '1px solid var(--line)', background: '#fff' }}>
+            <h6 className="mb-2" style={{ color: 'var(--muted)', fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              <i className="fas fa-database me-2" style={{ color: '#135655' }}></i>
               Knowledge Base
             </h6>
 
@@ -289,7 +253,7 @@ const ChatPage: React.FC = () => {
                   className="btn btn-sm w-100"
                   onClick={() => dbFileInputRef.current?.click()}
                   disabled={uploadingDB}
-                  style={{ border: '1px solid rgba(124,93,255,0.3)', color: '#7c5dff', borderRadius: 8, fontSize: 13, background: 'rgba(124,93,255,0.06)' }}
+                  style={{ border: '1px solid #daeae5', color: '#135655', borderRadius: 8, fontSize: 13, background: '#edf6f3' }}
                 >
                   {uploadingDB ? (
                     <>
@@ -303,48 +267,48 @@ const ChatPage: React.FC = () => {
                     </>
                   )}
                 </button>
-                <small className="d-block mt-2" style={{ color: 'rgba(255,255,255,0.3)', fontSize: 11 }}>
+                <small className="d-block mt-2" style={{ color: 'var(--muted)', fontSize: 11 }}>
                   Upload legal documents to expand the AI's knowledge base
                 </small>
               </>
             ) : (
-              <small className="d-block" style={{ color: 'rgba(255,255,255,0.45)', fontSize: 11 }}>
+              <small className="d-block" style={{ color: 'var(--muted)', fontSize: 11 }}>
                 Knowledge base uploads are restricted to lawyer and admin accounts.
               </small>
             )}
           </div>
-          
+
           <div className="p-3">
-            <h6 style={{ color: 'rgba(255,255,255,0.4)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 12 }}>Recent Chats</h6>
+            <h6 style={{ color: 'var(--muted)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 12 }}>Recent Chats</h6>
             {chatHistory.map((chat) => (
               <div
                 key={chat.id}
                 className="p-2 mb-2 rounded"
-                onClick={() => loadChat(chat)}
+                role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter" && e.target===e.currentTarget) loadChat(chat);}} onClick={() => loadChat(chat)}
                 style={{
                   cursor: 'pointer',
-                  border: currentChat?.id === chat.id ? '1px solid rgba(93,208,255,0.3)' : '1px solid rgba(255,255,255,0.06)',
-                  background: currentChat?.id === chat.id ? 'rgba(93,208,255,0.08)' : 'transparent',
+                  border: currentChat?.id === chat.id ? '1px solid #daeae5' : '1px solid var(--line)',
+                  background: currentChat?.id === chat.id ? '#edf6f3' : 'transparent',
                   borderRadius: 10,
                   transition: 'all 0.15s',
                 }}
               >
                 <div className="d-flex justify-content-between align-items-start">
                   <div className="flex-grow-1">
-                    <small className="fw-semibold d-block text-truncate" style={{ color: '#e2e8f0', fontSize: 13 }}>
+                    <small className="fw-semibold d-block text-truncate" style={{ color: 'var(--ink)', fontSize: 13 }}>
                       {chat.title}
                     </small>
-                    <small style={{ color: 'rgba(255,255,255,0.35)', fontSize: 11 }}>
+                    <small style={{ color: 'var(--muted)', fontSize: 11 }}>
                       {chat.messages.length} messages
                     </small>
                   </div>
-                  <button
+                  <button aria-label="Delete conversation"
                     className="btn btn-sm ms-2"
                     onClick={(e) => {
                       e.stopPropagation();
                       deleteChat(chat.id);
                     }}
-                    style={{ color: 'rgba(248,113,113,0.6)', border: 'none', background: 'transparent', fontSize: 12, padding: '2px 6px' }}
+                    style={{ color: '#ab3824', border: 'none', background: 'transparent', fontSize: 12, padding: '2px 6px' }}
                   >
                     <i className="fas fa-trash"></i>
                   </button>
@@ -355,34 +319,34 @@ const ChatPage: React.FC = () => {
         </div>
 
         {/* Main Chat Area */}
-        <div className="flex-grow-1 d-flex flex-column" style={{ background: 'linear-gradient(160deg, rgba(255,255,255,0.02), rgba(255,255,255,0.005))' }}>
+        <div className="chat-center j-panel">
           {/* Chat Messages */}
           <div className="flex-grow-1 overflow-auto p-3">
             {currentChat ? (
               <div>
                 <div className="text-center mb-4">
-                  <h5 style={{ color: '#e2e8f0' }}>{currentChat.title}</h5>
-                  <small style={{ color: 'rgba(255,255,255,0.35)' }}>
+                  <h5 style={{ color: 'var(--ink)' }}>{currentChat.title}</h5>
+                  <small style={{ color: 'var(--muted)' }}>
                     Started {currentChat.createdAt.toLocaleString()}
                   </small>
                 </div>
-                
+
                 {currentChat.messages.map((msg, idx) => (
                   <div
                     key={msg.id + '-' + idx}
                     className={`mb-3 d-flex ${msg.sender === 'user' ? 'justify-content-end' : 'justify-content-start'}`}
                   >
                     <div
-                      className="p-3 rounded-3"
+                      className={"chat-bubble p-3 rounded-3 "+msg.sender}
                       style={{
                         maxWidth: '75%',
                         background: msg.sender === 'user'
-                          ? 'linear-gradient(135deg, #5dd0ff, #7c5dff)'
-                          : 'rgba(255,255,255,0.04)',
-                        color: msg.sender === 'user' ? '#fff' : '#e2e8f0',
-                        border: msg.sender === 'user' ? 'none' : '1px solid rgba(255,255,255,0.08)',
+                          ? 'linear-gradient(135deg, #086b5e, #135655)'
+                          : '#fff',
+                        color: msg.sender === 'user' ? '#fff' : 'var(--ink)',
+                        border: msg.sender === 'user' ? 'none' : '1px solid var(--line)',
                         boxShadow: msg.sender === 'user'
-                          ? '0 8px 24px rgba(93,208,255,0.2)'
+                          ? '0 8px 24px #daeae5'
                           : '0 4px 16px rgba(0,0,0,0.2)',
                       }}
                     >
@@ -393,7 +357,7 @@ const ChatPage: React.FC = () => {
                             width: '24px',
                             height: '24px',
                             fontSize: '12px',
-                            background: msg.sender === 'user' ? 'rgba(255,255,255,0.2)' : 'linear-gradient(135deg, #5dd0ff, #7c5dff)',
+                            background: msg.sender === 'user' ? '#367d72' : 'linear-gradient(135deg, #086b5e, #135655)',
                             color: '#fff',
                           }}
                         >
@@ -403,7 +367,7 @@ const ChatPage: React.FC = () => {
                             <i className="fas fa-robot"></i>
                           )}
                         </div>
-                        <small style={{ color: msg.sender === 'user' ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.4)' }}>
+                        <small style={{ color: msg.sender === 'user' ? 'var(--muted)' : 'var(--muted)' }}>
                           {msg.sender === 'user' ? 'You' : 'Jury AI'}
                         </small>
                       </div>
@@ -414,44 +378,46 @@ const ChatPage: React.FC = () => {
                           msg.message
                         )}
                       </div>
-                      <small className="d-block mt-2" style={{ color: msg.sender === 'user' ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.3)' }}>
+                      <small className="d-block mt-2" style={{ color: msg.sender === 'user' ? 'var(--muted)' : 'var(--muted)' }}>
                         {msg.timestamp.toLocaleTimeString()}
                       </small>
                     </div>
                   </div>
                 ))}
-                
+
                 {isTyping && (
                   <div className="mb-3 d-flex justify-content-start">
-                    <div className="p-3 rounded-3" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
+                    <div className="p-3 rounded-3" style={{ background: '#fff', border: '1px solid var(--line)' }}>
                       <div className="d-flex align-items-center">
                         <div className="rounded-circle d-flex align-items-center justify-content-center me-2"
-                             style={{ width: '24px', height: '24px', fontSize: '12px', background: 'linear-gradient(135deg, #5dd0ff, #7c5dff)', color: '#fff' }}>
+                             style={{ width: '24px', height: '24px', fontSize: '12px', background: 'var(--primary)', color: '#fff' }}>
                           <i className="fas fa-robot"></i>
                         </div>
-                        <span style={{ color: 'rgba(255,255,255,0.5)' }}>Jury AI is typing...</span>
-                        <div className="spinner-border spinner-border-sm ms-2" role="status" style={{ color: '#5dd0ff', width: 16, height: 16 }}></div>
+                        <span style={{ color: 'var(--muted)' }}>Jury AI is typing...</span>
+                        <div className="spinner-border spinner-border-sm ms-2" role="status" style={{ color: '#086b5e', width: 16, height: 16 }}></div>
                       </div>
                     </div>
                   </div>
                 )}
               </div>
             ) : (
-              <div className="text-center h-100 d-flex align-items-center justify-content-center">
-                <div>
-                  <div style={{ width: 80, height: 80, borderRadius: 20, background: 'rgba(93,208,255,0.08)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 20 }}>
-                    <i className="fas fa-comments" style={{ fontSize: '2rem', color: '#5dd0ff' }}></i>
-                  </div>
-                  <h4 style={{ color: '#e2e8f0', fontWeight: 700 }}>Start a Legal Consultation</h4>
-                  <p style={{ color: 'rgba(255,255,255,0.4)', maxWidth: 400, margin: '0 auto' }}>Ask me anything about legal matters and I'll help you understand the basics.</p>
-                </div>
+              <div className="chat-welcome">
+                <i className="far fa-comments"/>
+                <h2>{message ? 'Refine your question' : 'What are you working on?'}</h2>
+                <p>{message ? 'Review the draft below. Nothing is sent until you press send.' :
+                  'Ask a question, attach a document or start with one of these prompts.'}</p>
+                {!message && <div>{[
+                  ['Compare clauses','Compare these two clauses. Which obligations or exceptions change?'],
+                  ['Understand a notice','Summarize this notice. Identify dates and quote the wording for each deadline.'],
+                  ['Prepare for a meeting','Which questions should I ask a lawyer about this agreement?']
+                ].map(([label,prompt])=><button disabled={!chatEnabled} key={label} onClick={()=>setMessage(prompt)}>{label}</button>)}</div>}
               </div>
             )}
             <div ref={messagesEndRef} />
           </div>
 
           {/* Message Input */}
-          <div className="p-3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)', background: 'rgba(255,255,255,0.02)' }}>
+          <div className="p-3" style={{ borderTop: '1px solid var(--line)', background: '#fff' }}>
             {!chatEnabled && (
               <div className="alert alert-warning mb-3" role="alert">
                 AI chat is currently disabled by admin settings.
@@ -475,7 +441,7 @@ const ChatPage: React.FC = () => {
                 ></button>
               </div>
             )}
-            
+
             <form onSubmit={handleSendMessage}>
               <div className="input-group">
                 <input
@@ -491,37 +457,33 @@ const ChatPage: React.FC = () => {
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isTyping || !chatEnabled}
                   title="Attach file"
-                  style={{ border: '1px solid rgba(255,255,255,0.1)', color: 'rgba(255,255,255,0.5)', borderRadius: '12px 0 0 12px', background: 'rgba(255,255,255,0.04)' }}
+                  style={{ border: '1px solid var(--line)', color: 'var(--muted)', borderRadius: '12px 0 0 12px', background: '#fff' }}
                 >
                   <i className="fas fa-paperclip"></i>
                 </button>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="Ask me anything about legal matters..."
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  disabled={isTyping || !chatEnabled}
-                  style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.1)', color: '#e2e8f0', borderLeft: 'none', borderRight: 'none' }}
-                />
+                <textarea className="form-control" rows={message.length>100?4:2} aria-label="Question"
+                  placeholder="Ask a question, or add a document…" value={message}
+                  onKeyDown={e=>{if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing){
+                    e.preventDefault(); e.currentTarget.form?.requestSubmit();
+                  }}} onChange={e=>setMessage(e.target.value)} disabled={isTyping || !chatEnabled}/>
                 <button
                   className="btn"
-                  type="submit"
+                  type="submit" aria-label="Send question"
                   disabled={(!message.trim() && !attachedFile) || isTyping || !chatEnabled}
-                  style={{ background: 'linear-gradient(135deg, #5dd0ff, #7c5dff)', color: '#fff', border: 'none', borderRadius: '0 12px 12px 0', fontWeight: 600 }}
+                  style={{ background: 'var(--primary)', color: '#fff', border: 'none', borderRadius: '0 12px 12px 0', fontWeight: 600 }}
                 >
                   <i className="fas fa-paper-plane"></i>
                 </button>
               </div>
             </form>
-            <small className="d-block mt-2" style={{ color: 'rgba(255,255,255,0.3)', fontSize: 12 }}>
+            <small className="d-block mt-2" style={{ color: 'var(--muted)', fontSize: 12 }}>
               <i className="fas fa-info-circle me-1"></i>
               This AI provides general legal information, not specific legal advice. Consult a lawyer for your specific situation.
             </small>
           </div>
         </div>
       </div>
-    </div>
+    </main>
   );
 };
 

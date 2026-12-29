@@ -1,0 +1,145 @@
+equity|The issuer may redeem vested units for a token sum when service ends.|Vested units may be redeemed at a price fixed by an independent valuer.
+equity|Departing staff must surrender all shares at cost regardless of current value.|Departing staff retain their shares and choose when to sell.
+equity|All equity can be bought back at the lower of subscription price and book value.|Any buyback requires consent and the higher of cost and market value.
+equity|Options expire immediately upon dismissal without any exercise period.|Employees have ninety days to exercise vested options after leaving.
+equity|We can cancel vested options without compensation in our sole discretion.|Only unvested options are cancelled on resignation.
+equity|The board determines the compulsory sale price without independent review.|The sale price is subject to independent review.
+equity|Vested stock must be sold to the firm for its original issue price even after appreciation.|Vested stock is valued at the current market price.
+pay|Earned incentive payments are forfeited on departure for any reason.|Earned incentives are paid on the next normal payroll even after departure.
+pay|We may deduct disputed expenses from wages without your approval.|No disputed expense may be deducted from wages.
+pay|Commissions already accrued can be reduced retroactively by the employer.|Accrued commissions are protected from any future rate change.
+pay|The worker owes the entire signing payment before tax even when made redundant.|Only the net signing payment is due on voluntary departure and redundancy is exempt.
+pay|The employer may revise performance targets after year end to reduce the bonus.|Targets are confirmed at the start of the year.
+pay|Any shortfall becomes a personal debt collectible from final salary.|Sales advances are nonrecourse and shortfalls are written off.
+pay|Payment of earned wages can be delayed indefinitely pending customer approval.|Earned wages will not be delayed by customer approval.
+pay|A bonus is lost if either party gives notice before payment.|Bonuses already earned remain payable during notice.
+training|Employees must repay every course expense on any separation including redundancy.|Course costs are borne by the firm if it terminates employment.
+training|Each new orientation resets the repayment clock for another two years.|Orientation does not extend the repayment period.
+training|We may recover the entire education subsidy from wages even on dismissal.|Tuition deductions require written approval and are capped at documented costs.
+training|You owe us all certification charges with no ceiling for three years.|We cover all certification charges and you owe nothing.
+training|The service bond starts again after every compulsory workshop.|The bond expires on a fixed date and cannot be renewed.
+training|All onboarding expenses are clawed back without a cap whenever the worker leaves.|The employee is reimbursed for reasonable onboarding expenses.
+privacy|The employer can examine family accounts and copy private correspondence.|Private correspondence and family accounts are excluded from inspection.
+privacy|Auditors may search personal computers of relatives living with the worker.|Only company computers may be audited.
+privacy|We may access all shared household cloud files without permission.|No access to home files or family backups is allowed.
+privacy|Management may remotely wipe personal devices including unrelated files.|Management may remove only the managed work container.
+privacy|The firm can monitor household members through the employee webcam at all hours.|Camera use requires express consent during scheduled calls.
+privacy|You grant unrestricted access to the private storage of your spouse.|Only business records are accessible and private drives remain off limits.
+privacy|Customer records may be sold to advertisers without consent.|Records cannot be disclosed for advertising.
+privacy|All personal data is retained forever after cancellation.|Personal data is deleted within thirty days of cancellation.
+privacy|The processor may reuse confidential uploads for unrelated purposes without consent.|The processor only uses uploads to perform agreed services.
+privacy|We may inspect the contents of your private backups at any time.|We may not inspect your private backups.
+notice|Portal messages count as read even if the employee is locked out.|Messages take effect on confirmed receipt by the employee.
+notice|Dispute deadlines continue while mailbox access is blocked.|Deadlines pause during outages until access is restored.
+notice|An objection is waived unless received within six hours of posting.|Disputes may be raised for thirty days after actual delivery.
+notice|Silence for a day is deemed irrevocable acceptance of all charges.|Silence does not constitute acceptance of charges.
+notice|Notice is effective on dispatch regardless of receipt or delivery failure.|Undelivered notices must be resent to an alternative address.
+notice|You lose all appeal rights if the portal is unavailable on the due date.|We extend the appeal deadline if the portal is unavailable.
+notice|Time runs from publication on a disabled staff account.|Publication is followed by a copy to the employee's private email.
+ownership|All work produced at home outside assigned duties becomes our property.|The author retains rights to home projects outside assigned duties.
+ownership|The employer owns any idea developed on personal time even when unrelated to the job.|We own only deliverables created in the performance of assigned work.
+ownership|All pre-existing designs omitted from the schedule are automatically transferred to us.|Unlisted designs remain with their creator.
+ownership|You assign every invention made on weekends using your own resources.|Inventions made independently on weekends are excluded.
+ownership|We can exploit digital copies of your voice forever without payment.|Voice use requires approval for each campaign and ends on withdrawal.
+ownership|The studio can use your likeness commercially in perpetuity without approval.|The studio will obtain written consent for publication of your image.
+ownership|The customer acquires all rights to unrelated tools created before this project.|The customer receives a limited license to use components within the delivered project.
+ownership|All code you ever create belongs exclusively to the business without further payment.|Only commissioned code transfers after full payment.
+exit|The company can postpone acceptance of resignation indefinitely.|Resignation becomes effective on receipt of written notice.
+exit|Refusal to relocate abroad automatically counts as quitting.|Declining relocation has no effect on employment.
+exit|Probation may be renewed without any limit at management discretion.|A single extension of probation requires written reasons.
+exit|You may not work for any competitor anywhere for five years after leaving.|Workers are free to join competitors after leaving.
+exit|Termination by us is immediate but the worker must give a year of notice.|Either side may give thirty days of notice.
+exit|We may sign documents in your name irrevocably after the engagement ends.|We can sign only with your specific prior authorization.
+exit|Refusal of a new assignment results in automatic resignation without severance.|New assignments require mutual agreement.
+liability|The consultant accepts unlimited liability for all indirect losses.|Liability for direct damage is limited to fees paid.
+liability|The vendor must indemnify us for any loss regardless of fault.|Each party covers only losses caused by its own negligence.
+liability|All liability limits are waived for every service error.|The aggregate limit includes service errors.
+liability|We accept no responsibility even for deliberate misconduct.|Liability for deliberate misconduct is preserved.
+liability|The supplier bears all third party claims including those caused by the buyer.|Third party claims are allocated by proven fault.
+liability|Indemnity is uncapped and survives forever.|Indemnity ends after two years and is capped at the contract price.
+liability|The tenant pays for all damage including ordinary wear and pre-existing defects.|The tenant is not responsible for wear or existing defects.
+liability|The guarantor remains liable for future advances without consent or limit.|The guarantee is capped and excludes future advances.
+pricing|We can increase rates at any time without prior notice.|Rates remain fixed until both parties agree in writing.
+pricing|The seller may change prices retroactively on completed orders.|New prices apply only to future orders after written agreement.
+pricing|The customer pays all additional fees set solely by the provider.|Additional fees require a signed change order.
+pricing|We can add new charges without giving you the right to cancel.|Any increase gives the customer a free cancellation right.
+pricing|An undisclosed surcharge is payable at our sole discretion.|A published schedule lists every applicable fee.
+pricing|A single peak day determines the highest billable usage for the entire year.|Actual usage is measured and billed each month.
+pricing|Backup copies count twice towards charges without any maximum.|Backups are excluded from metered usage.
+renewal|The plan renews automatically for three years unless cancelled a year in advance.|The plan expires unless both sides opt in to renewal.
+renewal|The only cancellation window opens after the deadline for nonrenewal.|The cancellation channel remains available throughout the term.
+renewal|Renewal fees are disclosed only after the opt out period expires.|Renewal fees are disclosed before the cancellation window begins.
+renewal|Cancellation requires payment of every remaining installment plus an exit fee.|Cancellation requires payment only for services provided.
+renewal|The vendor can extend the term unilaterally without consent.|The parties may extend the term by mutual written consent.
+renewal|Advance charges are never refunded even when we stop providing service.|Unused prepaid service is refunded on termination.
+payment|We may hold undisputed invoices indefinitely while reviewing any complaint.|Undisputed invoices are payable in thirty days.
+payment|The contractor gets paid only if our client ever pays us.|The contractor is paid regardless of client payment.
+payment|Late interest compounds daily without limit on the entire balance.|Simple interest applies only to overdue undisputed sums.
+payment|The buyer can reject completed deliveries at its sole discretion without explanation.|Rejection requires written reasons tied to the agreed specifications.
+payment|We may keep the full deposit for any minor breach without proof.|Only documented repair expenses may be taken from the deposit.
+payment|The landlord may withhold the security deposit indefinitely.|The security deposit is returned within fourteen days less itemized deductions.
+payment|Supplier invoices are deemed abandoned after two days.|Invoices may be corrected for thirty days.
+access|The owner can enter rented premises at any time without notice.|The owner provides advance notice for entry except in emergencies.
+access|We may disconnect utilities immediately over disputed charges.|Essential services continue during a billing dispute.
+access|Accounts can be suspended without warning or any appeal.|Suspension requires notice and a reasonable opportunity to cure.
+access|On termination all hosted records are deleted immediately with no opportunity to export.|Customers have sixty days to export their records before deletion.
+access|The client has unrestricted audit rights over unrelated private records.|Audits are limited to relevant invoices during working hours.
+access|The lender may debit any account without authorization or advance notice.|Debits require prior approval for each account.
+dispute|The stronger party alone appoints the sole arbitrator.|Both sides jointly select a neutral arbitrator.
+dispute|All legal costs are borne by the customer regardless of outcome.|Each side bears its own costs.
+dispute|We can waive any condition unilaterally and our decision is final.|Any waiver must be agreed by both parties.
+dispute|You waive every right to challenge the company's valuation.|An independent expert may review the valuation.
+dispute|The lender can declare default whenever it considers itself insecure.|Default requires an objective breach and a cure period.
+dispute|We may change this contract without consent and continued use binds you.|Changes require a written amendment signed by both parties.
+confidentiality|All information including public facts remains secret forever.|Public information is excluded from confidentiality.
+confidentiality|The recipient must pay an automatic penalty per violation without proof of harm.|Compensation is limited to proven losses.
+confidentiality|A perpetual restriction prevents disclosure even to regulators.|Disclosure required by law is permitted.
+confidentiality|Every suggestion becomes the recipient's exclusive property free of charge.|The sender keeps ownership of suggestions.
+confidentiality|We may publish your confidential business records without asking you.|Confidential business records cannot be published without permission.
+equity|When staff depart the issuer can reacquire their holdings for the lesser of grant price or valuation.|Staff can keep all vested holdings after they depart.
+equity|Vested rights lapse for no compensation on resignation.|Only awards that have not vested will lapse on resignation.
+equity|You must transfer your shares for their nominal amount even if worth much more.|You can retain all vested stock on leaving.
+equity|We have the right to buy your vested options back at par without election by you.|Any vested equity stays with you even when your role ends.
+equity|Any incentive we have granted may be arbitrarily revoked.|All vested interests remain the property of the departing employee.
+pay|Incentives lapse for anyone working out notice on the distribution date.|Earned rewards will be paid in full regardless of notice.
+pay|The buyer can claw back any commission on an order later disputed.|Rebates cannot reduce earned commission.
+pay|The sales plan may be altered retrospectively for prior periods.|New plans will not change amounts already earned.
+pay|Compensation targets can be adjusted after the sales period has ended.|Changes only apply to future sales periods.
+pay|Representatives must personally repay negative balances on termination.|Any balance is recovered only from future commissions.
+training|Whenever you attend another course the minimum service period begins again.|Courses taken later do not change your departure date.
+training|Each certification restarts a fresh two year employment bond.|The course schedule has no effect on your notice period.
+training|Training expenses are repayable in full on departure irrespective of cause.|Charges apply on voluntary resignation only and decline proportionally each month.
+training|The employee must reimburse the entire tuition amount if let go during the third year.|The employee has no obligation to repay tuition after dismissal.
+exit|Resignation has no effect until we accept it at our discretion.|Written resignation takes effect once delivered.
+exit|Management may withhold its approval of an exit request without a time limit.|The notice takes effect on receipt and no approval is needed.
+exit|A refusal to transfer to another region is deemed voluntary resignation.|Transfers are optional and may be refused without penalty.
+exit|Declining an overseas assignment means you voluntarily leave your job.|You can turn down an overseas posting and remain employed.
+exit|Continued employment requires acceptance of every relocation at your expense.|Travel assignments are voluntary and costs are reimbursed by us.
+privacy|We can factory reset your private phone even if personal documents are lost.|Device removal is limited to the work profile and never touches private data.
+privacy|We can use voice clones in ads forever without royalties.|Every new use of the voice recording requires written permission.
+privacy|We may read your personal messages at any time without consent.|You may review your personal records at any time.
+ownership|An invention not disclosed before joining is deemed the company's property.|The author's original rights are unaffected by omission from a disclosure form.
+ownership|We own all undeclared background works automatically.|All prior intellectual property stays with the inventor.
+ownership|Any unlisted source code becomes our exclusive property.|Personal projects remain yours even if you did not list them.
+ownership|The principal can execute transfers on your behalf without seeking consent even after termination.|Any signature on your behalf requires fresh written authority.
+notice|Any claim not contested in a single day is permanently waived.|You have ample time to contest a claim after actual notice.
+notice|Time for appeals runs even if the user cannot access their account.|Only verified receipt starts the response period.
+payment|Payment may be withheld pending clearance without a deadline.|Outstanding compensation cannot be withheld for clearance.
+payment|We can indefinitely withhold the last paycheck for a missing release.|We will send all outstanding pay on your last day.
+access|Personal identity documents can be retained indefinitely after employment.|Your original records will be given back before employment starts.
+access|All personal documents are held until the employer approves your departure.|We will return your originals when you request them.
+access|We may refuse all requests for copies without giving reasons.|You can ask for copies of your files at any time.
+access|We retain your only original until you settle all disputed bills.|All documents will be returned before the engagement begins.
+access|We may access all employee files without asking.|You may request your own records whenever you wish.
+liability|Every cost connected with your service is your sole responsibility without limit.|Only documented costs up to an agreed maximum are reimbursable.
+dispute|All unresolved claims are lost after twenty four hours without exception.|Claims are not waived by delay during outages.
+exit|Rejection of a move counts as a decision to leave.|Refusing a move is never a resignation.
+exit|The refusal of any posting ends employment automatically.|A refusal of relocation shall not be deemed notice of resignation.
+exit|Your inability to move obliges you to resign immediately.|You never have to resign if a transfer is unsuitable.
+privacy|We may read your private email without limitation.|We will never access a personal email account.
+access|The company may confiscate your private phone for inspection.|The company never collects personal devices.
+pay|All deferred benefits are lost if the employer dismisses you.|Dismissal never causes forfeiture of accrued compensation.
+pay|We may take disputed balances directly out of your paycheck.|We will never deduct disputed balances from pay.
+training|All education benefits have to be refunded unconditionally.|Repayment is never due after involuntary separation.
+ownership|Background IP omitted from a disclosure list is confiscated automatically.|Failure to disclose never transfers ownership.
+notice|You automatically lose the right to object during an outage.|An outage never counts against a notice period.

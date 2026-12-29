@@ -97,6 +97,9 @@ coverage/
 mongo-data/
 /backups/
 
+# Marketplace sources and release tooling are maintained separately.
+/launch/agensi/
+
 contract-review-backend/data/kaggle/complete.json
 contract-review-backend/data/kaggle/all_reshaped_clauses.csv
 contract-review-backend/data/kaggle/clause_boundary_data.csv

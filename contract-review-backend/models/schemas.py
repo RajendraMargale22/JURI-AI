@@ -9,10 +9,13 @@ class ClauseResult(BaseModel):
     evidence: str
     clause_text: str
     ml_risk_level: Literal["low", "medium", "high"]
-    ml_confidence: float = Field(ge=0, le=1)
+    ml_confidence: Optional[float] = Field(default=None, ge=0, le=1)
+    ml_signals: List[Literal["online_terms", "contract_exposure", "liability_context"]]
+    ml_references: List[str]
+    exposure_margin: Optional[float] = None
     ml_source: Literal["ml"]
     indian_risks: List[str]
-    final_risk_level: Literal["low", "medium", "high"]
+    final_risk_level: Literal["low", "medium", "high", "needs_review"]
 
 
 class AnalyzeContractResponse(BaseModel):
@@ -32,6 +35,7 @@ class AnalyzeContractResponse(BaseModel):
     high_risk_clauses: int = 0
     medium_risk_clauses: int = 0
     low_risk_clauses: int = 0
+    needs_review_clauses: int = 0
     clause_results: List[ClauseResult] = []
     source: Literal["ml"]
 

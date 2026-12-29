@@ -1,19 +1,18 @@
 # 🚀 How to Start JURY AI Application
 
-## ❌ Error You're Seeing:
+## Start locally on Windows
+
+After installing dependencies, run `.\start_all.bat` from the project folder. This starts the four services and pairs the local app with the review engine. Wait for MongoDB to connect, then open http://localhost:3000/contract-review.
+
+## Starting services in separate terminals
+
+Before starting the two backends for the first time, run the following from the project folder with the Python dependencies installed and `NODE_ENV=development` in `jury-ai-app/backend/.env`.
+
+```powershell
+.\.venv\Scripts\python.exe .\setup_local_review.py
 ```
-POST http://localhost:8000/ask/ net::ERR_CONNECTION_REFUSED
-```
 
-**This means:** The Python chatbot backend (FastAPI) is not running on port 8000.
-
----
-
-## ✅ Solution: Start All Services
-
-Use **Windows PowerShell** in `c:\Users\adity\Downloads\JURY-AI`. MongoDB Atlas is already configured in `jury-ai-app/backend/.env`, so you do **not** need a local MongoDB service.
-
-You need to start **4 services** in **4 separate terminal windows**:
+The setup saves one random service key in the two local backend `.env` files. Keep both files private. Repeating setup preserves matching keys. A mismatch stops setup so you can check existing settings. For production, provide `CONTRACT_REVIEW_API_KEY` to the Node API and the matching key in `CONTRACT_REVIEW_API_KEYS` to the review service through deployment settings.
 
 ### **Terminal 1: Python Chatbot Backend (Port 8000)**
 
@@ -79,12 +78,12 @@ You can now view frontend in the browser.
 
 ```powershell
 Set-Location "c:\Users\adity\Downloads\JURY-AI\contract-review-backend"
-& "c:\Users\adity\Downloads\JURY-AI\.venv\Scripts\python.exe" -m uvicorn main:app --host 0.0.0.0 --port 8001
+& "c:\Users\adity\Downloads\JURY-AI\.venv\Scripts\python.exe" -m uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 
 **You should see:**
 ```
-INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
 ```
 
 ---
@@ -141,14 +140,18 @@ Invoke-WebRequest http://localhost:8001/health -UseBasicParsing | Select-Object 
   "success": true,
   "status": "healthy",
   "service": "contract-review-backend",
-  "data": {"status": "healthy", "engine": "2.1.0-pilot"},
-  "version": "2.1.0-pilot"
+  "data": {"status": "healthy", "engine": "2.1.4-pilot"},
+  "version": "2.1.4-pilot"
 }
 ```
 
 ---
 
 ## 🐛 Troubleshooting
+
+### Contract review returns 503
+
+If the app says review is unconfigured, run the pairing command above and restart the services on ports 5000 and 8001. Check for old environment variables overriding either file. A successful health check only confirms the model is running. Sign in, choose **Try an example**, then **Analyze contract** to confirm the connection. A busy message means both review slots are occupied. Retry after an existing review completes.
 
 ### Problem: "Port already in use"
 
@@ -261,25 +264,3 @@ npm install
 5. **Use CTRL+C** to stop a service (not close terminal)
 
 ---
-
-## 🔧 One-Command Startup (Advanced)
-
-Create this script: `start-all.ps1`
-
-```powershell
-Start-Process powershell -ArgumentList '-NoExit', '-Command', 'Set-Location "c:\Users\adity\Downloads\JURY-AI\chatbot-backend"; & "c:\Users\adity\Downloads\JURY-AI\.venv\Scripts\python.exe" -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload'
-Start-Process powershell -ArgumentList '-NoExit', '-Command', 'Set-Location "c:\Users\adity\Downloads\JURY-AI\jury-ai-app\backend"; npm run build; npm start'
-Start-Process powershell -ArgumentList '-NoExit', '-Command', 'Set-Location "c:\Users\adity\Downloads\JURY-AI\jury-ai-app\frontend"; npm start'
-Start-Process powershell -ArgumentList '-NoExit', '-Command', 'Set-Location "c:\Users\adity\Downloads\JURY-AI\contract-review-backend"; & "c:\Users\adity\Downloads\JURY-AI\.venv\Scripts\python.exe" -m uvicorn main:app --host 0.0.0.0 --port 8001'
-
-Write-Host "✅ All services starting in separate PowerShell windows!"
-```
-
-Then run:
-```powershell
-powershell -ExecutionPolicy Bypass -File .\start-all.ps1
-```
-
----
-
-**After starting all 4 services, chatbot + contract review will work smoothly!** 🎉

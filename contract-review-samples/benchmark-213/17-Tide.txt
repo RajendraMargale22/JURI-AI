@@ -1,0 +1,7 @@
+Fictional Supplier agreement | Tide
+
+1. The buyer orders components in monthly batches.
+2. The seller may raise prices without prior notice on orders already accepted.
+3. Delivery will be made at the named depot.
+4. The buyer shall pay for all damaged goods regardless of whether damage occurred before dispatch.
+5. Quantity discrepancies must be recorded at delivery.

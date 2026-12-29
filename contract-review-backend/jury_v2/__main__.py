@@ -20,7 +20,7 @@ def render(report, title):
     for row in report['clause_results']:
         level = row['final_risk_level']
         sections.append(f"""<section id="s{esc(row['reference'])}"><small>{esc(row['reference'])} &nbsp; / &nbsp;
-            {esc(row['topic'])}</small> <b class="{level}">{level}</b>
+            {esc(row['topic'])}</small> <b class="{level}">{level.replace('_', ' ')}</b>
             <p>{esc(row['clause_text'])}</p></section>""")
     return f"""<!doctype html><html lang="en"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">

@@ -28,16 +28,16 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requiredRole,
 
   if (isLoading) {
     return (
-      <div className="d-flex justify-content-center align-items-center" style={{ height: '100vh', background: '#0b1220' }}>
+      <div className="d-flex justify-content-center align-items-center" style={{ height: '100vh', background: 'var(--paper)' }}>
         <div style={{ textAlign: 'center' }}>
           <div
             className="spinner-border"
             role="status"
-            style={{ color: '#5dd0ff', width: '3rem', height: '3rem' }}
+            style={{ color: 'var(--primary)', width: '3rem', height: '3rem' }}
           >
             <span className="visually-hidden">Loading...</span>
           </div>
-          <p style={{ color: 'rgba(255,255,255,0.5)', marginTop: 16, fontSize: 14 }}>Loading...</p>
+          <p style={{ color: 'var(--muted)', marginTop: 16, fontSize: 14 }}>Loading...</p>
         </div>
       </div>
     );

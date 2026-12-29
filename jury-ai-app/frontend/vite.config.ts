@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => {
   const allEnv = { ...env, ...process.env };
 
   const publicKeys = [
+    'REACT_APP_TERMS_URL', 'REACT_APP_PRIVACY_URL',
     'REACT_APP_API_URL', 'REACT_APP_CHATBOT_API_URL',
     'REACT_APP_FIREBASE_API_KEY', 'REACT_APP_FIREBASE_AUTH_DOMAIN',
     'REACT_APP_FIREBASE_PROJECT_ID', 'REACT_APP_FIREBASE_APP_ID',

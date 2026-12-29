@@ -1,11 +1,16 @@
 import { api } from '../services/api';
 import React, { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { signInWithPopup } from '@firebase/auth';
 import { useAuth } from '../contexts/AuthContext';
 import { firebaseAuth, firebaseEnabled, googleProvider } from '../config/firebase';
 import './AuthModal.css';
+
+function PolicyLink({url,children}: React.PropsWithChildren<{url?:string}>) {
+  if (!url?.startsWith('https://')) return <span>{children}</span>;
+  return <a className="auth-link-btn" href={url} target="_blank" rel="noopener noreferrer">{children}</a>;
+}
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -28,6 +33,7 @@ interface AuthPolicySettings {
 
 const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'login' }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { updateUser, isAuthenticated, user } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [isLoading, setIsLoading] = useState(false);
@@ -82,12 +88,27 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
   }, [initialMode]);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const dialog = document.querySelector<HTMLElement>('.auth-modal-container');
+    const keydown = (e:KeyboardEvent) => {
+      if (e.key==='Escape') dialog?.querySelector<HTMLButtonElement>('.auth-modal-close')?.click();
+      if (e.key!=='Tab' || !dialog) return;
+      const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button:enabled,input:enabled,select:enabled,a[href]')).filter(el=>el.offsetParent);
+      const first=controls[0],last=controls[controls.length-1];
+      if (e.shiftKey && document.activeElement===first) {e.preventDefault(); last?.focus();}
+      if (!e.shiftKey && document.activeElement===last) {e.preventDefault(); first?.focus();}
+    };
+    document.addEventListener('keydown',keydown);
+    dialog?.querySelector<HTMLElement>('input')?.focus();
     if (isOpen) {
       document.body.style.overflow = 'hidden';
       setIsClosing(false);
       fetchAuthSettings();
     }
     return () => {
+      document.removeEventListener('keydown',keydown);
+      previous?.focus();
       document.body.style.overflow = '';
     };
   }, [isOpen]);
@@ -124,6 +145,12 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
       return;
     }
 
+    const destination = location.state?.from?.pathname;
+    if (['/chat','/templates','/brief','/contract-review'].includes(destination)) {
+      navigate(destination, {replace:true});
+    } else if (['/login','/register'].includes(location.pathname)) {
+      navigate('/', {replace:true});
+    }
     toast.success(successMessage);
     handleClose();
     isAuthenticatingRef.current = false;
@@ -326,7 +353,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
 
   return (
     <div className={`auth-modal-overlay ${isClosing ? 'closing' : 'opening'}`} onClick={handleClose}>
-      <div className={`auth-modal-container ${isClosing ? 'closing' : 'opening'}`} onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label="Jury AI account" className={`auth-modal-container ${isClosing ? 'closing' : 'opening'}`} onClick={(e) => e.stopPropagation()}>
         {/* Close button */}
         <button className="auth-modal-close" onClick={handleClose} aria-label="Close">
           <i className="fas fa-times"></i>
@@ -339,23 +366,23 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
               <i className="fas fa-balance-scale"></i>
             </div>
             <h2>Jury AI</h2>
-            <p>Your AI-Powered Legal Assistant</p>
+            <p>Your legal workspace</p>
             <div className="auth-brand-features">
               <div className="auth-brand-feature">
                 <i className="fas fa-check-circle"></i>
-                <span>Instant Legal Guidance</span>
+                <span>Research legal questions</span>
               </div>
               <div className="auth-brand-feature">
                 <i className="fas fa-check-circle"></i>
-                <span>Document Analysis</span>
+                <span>Review contract wording</span>
               </div>
               <div className="auth-brand-feature">
                 <i className="fas fa-check-circle"></i>
-                <span>24/7 AI Assistance</span>
+                <span>Compare two drafts</span>
               </div>
               <div className="auth-brand-feature">
                 <i className="fas fa-check-circle"></i>
-                <span>Secure & Private</span>
+                <span>Prepare a consultation brief</span>
               </div>
             </div>
           </div>
@@ -452,11 +479,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
               ) : (
                 <>
               <div className="auth-form-extras">
-                <label className="auth-checkbox">
-                  <input type="checkbox" />
-                  <span className="checkmark"></span>
-                  Remember me
-                </label>
+
                 <button
                   type="button"
                   className="auth-link-btn"
@@ -482,21 +505,13 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
                 )}
               </button>
 
-              <div className="auth-or-divider">
-                <span>or continue with</span>
-              </div>
-
-              <div className="auth-social-row">
-                <button type="button" className="auth-social-btn" onClick={handleGoogleButtonClick} disabled={isLoading} title="Continue with Google">
-                  <i className="fab fa-google"></i>
-                </button>
-                <button type="button" className="auth-social-btn">
-                  <i className="fab fa-facebook-f"></i>
-                </button>
-                <button type="button" className="auth-social-btn">
-                  <i className="fab fa-github"></i>
-                </button>
-              </div>
+              {firebaseEnabled && authSettings.socialLoginEnabled && (
+                <div className="auth-social-row">
+                  <button type="button" className="auth-social-btn" onClick={handleGoogleButtonClick} disabled={isLoading}>
+                    <i className="fab fa-google"/> Continue with Google
+                  </button>
+                </div>
+              )}
 
               <p className="auth-switch-text">
                 Don't have an account?{' '}
@@ -587,7 +602,7 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
                   disabled={isLoading}
                 />
                 <span className="checkmark"></span>
-                I agree to the <button type="button" className="auth-link-btn">Terms</button> & <button type="button" className="auth-link-btn">Privacy Policy</button>
+                <span>I agree to the <PolicyLink url={process.env.REACT_APP_TERMS_URL}>Terms</PolicyLink> and <PolicyLink url={process.env.REACT_APP_PRIVACY_URL}>Privacy Policy</PolicyLink></span>
               </label>
 
               <button type="submit" className="auth-submit-btn" disabled={isLoading || !authSettings.registrationEnabled}>
@@ -603,24 +618,18 @@ const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, initialMode = 'l
                 )}
               </button>
 
-              <div className="auth-or-divider">
-                <span>or continue with</span>
-              </div>
-
-              <div className="auth-social-row">
-                <button type="button" className="auth-social-btn" onClick={handleGoogleButtonClick} disabled={isLoading} title="Continue with Google">
-                  <i className="fab fa-google"></i>
-                </button>
-              </div>
-
-              {!authSettings.socialLoginEnabled && (
-                <p className="auth-switch-text" style={{ color: '#f87171' }}>
-                  Social login is disabled by admin settings.
-                </p>
+              {firebaseEnabled && authSettings.socialLoginEnabled && (
+                <div className="auth-social-row">
+                  <button type="button" className="auth-social-btn" onClick={handleGoogleButtonClick} disabled={isLoading}>
+                    <i className="fab fa-google"/> Continue with Google
+                  </button>
+                </div>
               )}
 
+
+
               {!authSettings.registrationEnabled && (
-                <p className="auth-switch-text" style={{ color: '#f87171' }}>
+                <p className="auth-switch-text" style={{ color: '#a5392b' }}>
                   Registration is currently disabled by admin settings.
                 </p>
               )}

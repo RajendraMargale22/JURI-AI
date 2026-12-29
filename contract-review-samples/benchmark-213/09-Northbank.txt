@@ -1,0 +1,7 @@
+Fictional SaaS agreement | Northbank
+
+1. Annual access covers 20 named users.
+2. The service renews automatically.
+3. Cancellation notice must be sent 75 days before renewal.
+4. Fee increases are disclosed 20 days before renewal.
+5. The provider may sell user data without permission.

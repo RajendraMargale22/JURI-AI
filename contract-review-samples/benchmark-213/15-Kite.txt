@@ -1,0 +1,7 @@
+Fictional NDA agreement | Kite
+
+1. This agreement supports joint development discussions.
+2. Information already published by the discloser remains confidential in perpetuity.
+3. The parties can use encrypted email.
+4. A fixed penalty is payable for each suspected breach without proof of damage.
+5. A list of authorized contacts will be exchanged.
