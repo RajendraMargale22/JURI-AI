@@ -1,400 +1,123 @@
-# JURY-AI Legal Assistant Platform
+# JURY AI
 
-A comprehensive AI-powered legal assistance platform built with React, Node.js, FastAPI, and MongoDB. This platform provides users with AI-powered legal advice, document analysis, template management, and lawyer consultation services.
+JURY AI is a legal document workspace for reviewing contracts, comparing drafts and preparing questions for a lawyer. It also includes a retrieval-based legal chatbot, a template library and tools for managing user and lawyer accounts.
 
-![Platform](https://img.shields.io/badge/Platform-Legal%20Tech-blue)
-![License](https://img.shields.io/badge/License-MIT-green)
-![Status](https://img.shields.io/badge/Status-Active%20Development-yellow)
+**Contract Review · 2.1.4-pilot** · [Try a sample](#try-a-sample) · [Run the web app](#run-the-web-app) · [Review the results](#evaluation) · [Run tests](#run-tests)
 
-## 🌟 Features
+## What the reviewer does
 
-### 🤖 AI-Powered Legal Assistant
-- Natural language query processing using Google Gemini AI
-- Vector-based document search with Pinecone
-- Context-aware legal advice with confidence scoring
-- Query history and analytics
+Paste English contract text or upload a PDF, DOCX, TXT or Markdown file up to 10 MB. The web app highlights clauses, links findings to source sections and suggests questions to raise. Use the revision check to compare a second draft.
 
-### 📄 Document Management
-- Upload and analyze legal documents
-- AI-powered document analysis with risk assessment
-- Key point extraction and suggestions
-- Support for multiple document formats (PDF, DOCX, etc.)
+Consider this [fictional employment offer](contract-review-samples/benchmark-214c/02-Brass.txt).
 
-### 📋 Template System
-- Pre-built legal document templates
-- Category-based organization (Contracts, Agreements, Legal Forms, etc.)
-- Dynamic field filling
-- Template upload and management (Admin)
-- Download tracking
+| Section | Contract wording |
+| --- | --- |
+| 1 | The company can transfer you to its warehouse in another region without consent. |
+| 3 | Refusal to accept that transfer is treated as resignation. |
 
-### 👥 Multi-Role System
-- **User**: Access AI chat, upload documents, browse templates
-- **Lawyer**: Provide consultations, manage profile, verify credentials
-- **Admin**: User management, lawyer verification, system configuration
+The reviewer links sections 1 and 3 and marks the combined condition **High**. A useful follow-up question is “If I cannot relocate, can I decline without being recorded as having resigned?” The report also flags the separate commission forfeiture in section 4.
 
-### 💬 Chat System
-- AI chat for legal queries
-- Direct lawyer consultation
-- Message history with attachments
-- Real-time communication (Socket.io ready)
+Review priorities help decide what to read first. **Needs review** means the engine could not confidently classify a section. A low score or an empty list of findings does not establish that a contract is safe to sign. Have a qualified professional review the full agreement.
 
-### 📊 Analytics & Monitoring
-- Query tracking and analytics
-- User behavior monitoring
-- System health checks
-- Performance metrics
+## Try a sample
 
-### 🚀 Deployment & Security
-- Production-ready Railway, Vercel & Koyeb deployment guides
-- Advanced CORS and Rate Limiting protection
-- Secret rotation protocols and pre-commit secret scanning
-- JWT-based authentication with comprehensive security checks
+The standalone reviewer uses bundled model weights and runs locally on a CPU. After installing dependencies, it can produce a report without MongoDB, a web server or an API key.
 
-## 🏗️ Architecture
+From a new checkout, use Python 3.12 and run these commands in PowerShell. The clone command selects the branch containing this pilot.
 
-### System Components
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Client Layer (React)                      │
-│                        Port: 3000                            │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                              ▼
-┌─────────────────────────────────────────────────────────────┐
-│              API Gateway (Express.js Backend)                │
-│                        Port: 5000                            │
-│  ┌─────────────┬──────────────┬───────────┬──────────────┐ │
-│  │ Auth Routes │ Chat Routes  │ Templates │ Admin Routes │ │
-│  └─────────────┴──────────────┴───────────┴──────────────┘ │
-└─────────────────────────────────────────────────────────────┘
-                              │
-                    ┌─────────┴─────────┐
-                    ▼                   ▼
-┌──────────────────────────┐  ┌──────────────────────────────┐
-│   MongoDB Database       │  │  AI Service (FastAPI)        │
-│   - Users                │  │  Port: 8000                  │
-│   - Lawyers              │  │  - Google Gemini AI          │
-│   - Templates            │  │  - Pinecone Vector DB        │
-│   - Documents            │  │  - HuggingFace Embeddings    │
-│   - Chats                │  │  - LangChain                 │
-│   - Legal Queries        │  └──────────────────────────────┘
-│   - Analytics            │
-└──────────────────────────┘
+```powershell
+git clone --branch feature/jury-workspace-contract-review https://github.com/RajendraMargale22/JURI-AI.git
+Set-Location JURI-AI
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r contract-review-backend\partner\requirements.txt
+Set-Location contract-review-backend
+..\.venv\Scripts\python.exe -m jury_v2 ..\contract-review-samples\benchmark-214c\02-Brass.txt --html ..\brass-review.html
+Set-Location ..
 ```
 
-### Tech Stack
+Open `brass-review.html` in a browser. The command requires a new output filename on each run. Omit `--html ..\brass-review.html` to print JSON. The standalone command accepts UTF-8 text files and omits the web app's additional regional checks.
 
-#### Frontend
-- **Framework**: React.js with TypeScript
-- **State Management**: React Context API
-- **Routing**: React Router
-- **HTTP Client**: Axios
-- **Styling**: CSS/Styled Components
+On macOS or Linux, use `python3.12 -m venv .venv`, the interpreter under `.venv/bin/python` and forward slashes in paths. See the [standalone guide](contract-review-backend/partner/README.md) for more examples.
 
-#### Backend (Express)
-- **Runtime**: Node.js
-- **Framework**: Express.js with TypeScript
-- **Authentication**: JWT (jsonwebtoken)
-- **Security**: Helmet, CORS, Rate Limiting
-- **Database**: MongoDB with Mongoose
-- **WebSocket**: Socket.io
+**Privacy** — HTML and JSON reports include the supplied text. Keep reports and credentials out of Git. Use [fictional samples](contract-review-samples/) when demonstrating the app. The chatbot can send queries to configured external providers.
 
-#### Backend (FastAPI - AI Service)
-- **Framework**: FastAPI (Python 3.8+)
-- **LLM**: Google Gemini AI
-- **Embeddings**: HuggingFace Models
-- **Vector Store**: Pinecone
-- **Document Processing**: LangChain, PyPDF
+## Run the web app
 
-#### Database & Storage
-- **Database**: MongoDB
-- **Vector DB**: Pinecone
-- **File Storage**: Local file system
+Use Node.js **22.12 or newer**, npm, Python **3.12** and a reachable MongoDB instance. The Windows launcher starts four services.
 
-## 📦 Installation
+| Component | Local address | Responsibility |
+| --- | --- | --- |
+| [React and Vite](jury-ai-app/frontend/) | [localhost:3000](http://localhost:3000) | Workspace, draft comparison, templates and administration |
+| [Express API](jury-ai-app/backend/) | [localhost:5000/api/health](http://localhost:5000/api/health) | Authentication, MongoDB access and authenticated review requests |
+| [Chatbot](chatbot-backend/) | [localhost:8000/health/](http://localhost:8000/health/) | Document retrieval with Pinecone and answers using Gemini or Groq |
+| [Contract reviewer](contract-review-backend/) | [localhost:8001/health](http://localhost:8001/health) | Document extraction, local models and rule-based screening |
 
-### Prerequisites
-- Node.js (v16 or higher)
-- Python 3.8+
-- MongoDB
-- API Keys: Google Gemini, Pinecone
+### 1. Install dependencies
 
-### Quick Start
+Run from the repository root in PowerShell. If you already tried the sample, reuse the virtual environment.
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/yourusername/JURY-AI-main.git
-   cd JURY-AI-main
-   ```
-
-2. **Setup MongoDB**
-   ```bash
-   # Make sure MongoDB is running
-   mongod
-   
-   # Run setup script
-   node setup-mongodb.js
-   ```
-
-3. **Setup Backend (Express)**
-   ```bash
-   cd jury-ai-app/backend
-   npm install
-   
-   # Create .env file
-   cp .env.example .env
-   # Edit .env with your credentials
-   
-   # Build TypeScript
-   npm run build
-   
-   # Start server
-   npm start
-   ```
-
-4. **Setup AI Service (FastAPI)**
-   ```bash
-   cd chatbot-backend
-   
-   # Create virtual environment
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   
-   # Install dependencies
-   pip install -r requirements.txt
-   
-   # Create .env file with:
-   # GOOGLE_API_KEY=your_gemini_key
-   # PINECONE_API_KEY=your_pinecone_key
-   # PINECONE_ENVIRONMENT=your_environment
-   # PINECONE_INDEX_NAME=your_index
-   # MONGODB_URI=your_mongodb_uri
-   
-   # Start service
-   ./start.sh
-   ```
-
-5. **Setup Frontend**
-   ```bash
-   cd jury-ai-app/frontend
-   npm install
-   
-   # Start development server
-   npm start
-   ```
-
-6. **Access the application**
-   - Frontend: http://localhost:3000
-   - Backend API: http://localhost:5000
-   - AI Service: http://localhost:8000
-
-### Quick Setup with Scripts
-
-```bash
-# Setup authentication
-./setup-auth.sh
-
-# Start all services
-cd jury-ai-app
-./start-app.sh
+```powershell
+if (-not (Test-Path .venv)) { py -3.12 -m venv .venv }
+.\.venv\Scripts\python.exe -m pip install -r chatbot-backend\requirements.txt -r contract-review-backend\requirements.txt
+npm ci --prefix jury-ai-app/backend
+npm ci --prefix jury-ai-app/frontend
 ```
 
-## 🔐 Environment Variables
+### 2. Configure local services
 
-### Backend (.env)
-```env
-PORT=5000
-NODE_ENV=development
-MONGODB_URI=mongodb://localhost:27017/jury-ai
-JWT_SECRET=your_jwt_secret_key
-CLIENT_URL=http://localhost:3000
+- Copy [the backend example](jury-ai-app/backend/.env.example) to `jury-ai-app/backend/.env` if that file does not exist. Set `NODE_ENV=development`, a working `MONGODB_URI` and a private random `JWT_SECRET` of at least 32 characters. Replace example secrets. Configure SMTP to test password reset emails.
+- For a new local review setup, leave `CONTRACT_REVIEW_API_KEY` blank and use the default local review URL. The [pairing script](setup_local_review.py) creates a shared service key in both backend environment files. Keep this key out of frontend settings.
+- For chatbot retrieval, configure `GOOGLE_API_KEY`, `PINECONE_API_KEY` and `PINECONE_INDEX_NAME` in `chatbot-backend/.env`. The index must contain compatible embeddings. The default Google embedding configuration uses 768 dimensions. A configured Groq key can supply the language model.
+- Consult [the frontend example](jury-ai-app/frontend/.env.example) if you need to override service URLs or configure sign-in providers.
+
+### 3. Launch and verify
+
+```powershell
+.\start_all.bat
 ```
 
-### Chatbot Backend (.env)
-```env
-GOOGLE_API_KEY=your_google_gemini_api_key
-PINECONE_API_KEY=your_pinecone_api_key
-PINECONE_ENVIRONMENT=your_pinecone_environment
-PINECONE_INDEX_NAME=legal-docs
-MONGODB_URI=mongodb://localhost:27017/jury-ai
+Keep the service windows open. Once MongoDB connects, sign in and open [Contract Review](http://localhost:3000/contract-review). Choose **Try an example** and then **Analyze contract**. This exercises the authenticated path through `POST /api/contract-review/analyze`.
+
+If the app returns **503** while the review health endpoint is working, check the connection between the Express API and the reviewer. Run `.\.venv\Scripts\python.exe .\setup_local_review.py` from the root and restart both backends. The script stops if existing keys disagree. See the [startup guide](HOW_TO_START.md) for individual service commands.
+
+## How screening works
+
+1. **Split and classify.** The engine separates sections, keeps their references and scores individual sentences for potentially unfair online terms and one-sided obligations.
+2. **Link evidence.** A model trained on CUAD liability categories checks a possible exception against the nearest predicted liability limit within six earlier sections. The model learns from inferred pairs. Experts labelled the individual categories, not the links.
+3. **Apply explicit checks.** Rules cover situations such as forced transfers, payroll deductions, equipment costs, broad IP claims, immediate data deletion and payment dependent on a third party. Some checks combine conditions across sections.
+4. **Report priorities.** The app combines the signals and shows supporting text, source references and suggested follow-up questions. The score is a review priority, not a probability of harm.
+
+The liability models used 5,914 excerpts from 378 contracts. The general exposure model uses 456 synthetic examples. Employment-specific screening still relies on rules and synthetic examples. See [training and reproduction](contract-review-backend/training/README.md) and [dataset attribution](contract-review-backend/partner/NOTICE.txt).
+
+## Evaluation
+
+The final pilot check used ten previously unseen **fictional** agreements. Seven contained 13 target sections and three were protective controls. A hit required a Medium or High flag on the exact target section.
+
+| Method | Employment targets | Other targets | All targets | Extra flags |
+| --- | ---: | ---: | ---: | ---: |
+| ML signals alone | 1/6 | 2/7 | 3/13 | 4 |
+| Full app with rules | 5/6 | 6/7 | 11/13 | 4 |
+
+**All three protective agreements received a false alarm.** The fourth extra flag was on a supporting transfer clause. The app missed repayment for instruction after leaving a job and an obligation to refund damaged or unsold inventory.
+
+These small, author-labelled tests measure section retrieval. They do not validate the legal interpretation or predict performance on real customer agreements. The [full evaluation report](contract-review-samples/benchmark-214c/README.md) separates first attempts from later regression runs and lists each miss.
+
+## Run tests
+
+With the full Python dependencies installed, run from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pytest httpx
+Set-Location contract-review-backend
+..\.venv\Scripts\python.exe -m pytest -q
+..\.venv\Scripts\python.exe -m scripts.evaluate_pilot --set 214c
+Set-Location ..
 ```
 
-## 📚 Documentation
+Use `213`, `214` or `214b` to replay an earlier batch. These commands use the current engine. For the web app, run `npm run build --prefix jury-ai-app/backend` and `npm run build --prefix jury-ai-app/frontend` to check both builds.
 
-We have meticulously documented every aspect of the platform. Here is the categorized documentation:
+## Project resources
 
-### 🏗️ Architecture & System Design
-- [System Diagrams](./SYSTEM_DIAGRAMS.md) - UML, ERD, Architecture, DFD, Flowcharts
-- [MongoDB Architecture](./MONGODB_ARCHITECTURE.md)
-- [MongoDB Complete Setup](./MONGODB_COMPLETE_SETUP.md)
-- [PlantUML Diagrams](./PLANTUML_DIAGRAMS.md)
-- [Merged DFD Diagrams](./DFD_MERGED_COMPLETE.md)
-
-### 🚀 Setup & Deployment
-- [Quick Start Guide](./HOW_TO_START.md)
-- [Railway Deployment Guide](./RAILWAY_DEPLOYMENT.md)
-- [Free Hosting Options (Vercel/Koyeb)](./FREE_HOSTING_VERCEL_KOYEB.md)
-
-### 🔐 Authentication & Security
-- [Authentication Guide](./AUTHENTICATION_GUIDE.md)
-- [Auth Implementation Summary](./AUTH_IMPLEMENTATION_SUMMARY.md)
-- [Auth UI Updates](./AUTH_UI_UPDATES.md)
-- [Quick Start Auth](./QUICK_START_AUTH.md)
-- [Secret Rotation Runbook](./SECRET_ROTATION_RUNBOOK.md)
-- [Security Rotation Checklist](./SECURITY_ROTATION_CHECKLIST.md)
-
-### 🧩 Features & Implementation
-- [Template System Architecture](./TEMPLATE_SYSTEM_ARCHITECTURE.md)
-- [Template Categories Setup](./TEMPLATE_CATEGORIES_SETUP.md)
-- [Template Upload Feature](./TEMPLATE_UPLOAD_FEATURE.md)
-- [File Upload Features](./FILE_UPLOAD_FEATURES.md)
-- [Performance Optimizations](./PERFORMANCE_OPTIMIZATIONS.md)
-- [UI Improvements](./UI_IMPROVEMENTS.md)
-- [CORS & Rate Limit Fixes](./CORS_RATE_LIMIT_ERROR_SOLUTION.md)
-
-### 🎓 Academic & Project Materials
-- [JURY-AI Project Book](./JURY_AI_Project_Book_Final.md)
-- [JURY-AI Research Paper](./JURI_AI_Research_Paper.md)
-- [Research Paper Issues & Fixes](./RESEARCH_PAPER_ISSUES_AND_FIXES.md)
-- [PPT Content (Japanese)](./JURY_AI_PPT_Content_Japanese.md)
-
-## 🔗 API Endpoints
-
-### Authentication (`/api/auth`)
-- `POST /register` - User registration
-- `POST /login` - User login
-- `POST /logout` - User logout
-- `GET /profile` - Get user profile
-- `PUT /profile` - Update profile
-
-### Templates (`/api/templates`)
-- `GET /` - List all templates
-- `GET /:id` - Get template details
-- `GET /:id/download` - Download template
-- `POST /` - Create template (Admin)
-- `PUT /:id` - Update template (Admin)
-- `DELETE /:id` - Delete template (Admin)
-
-### AI Chat (`/ask`)
-- `POST /` - Ask legal question
-- `POST /feedback` - Submit feedback
-- `GET /history/:userId` - Get query history
-- `GET /analytics` - Get analytics summary
-
-### Admin (`/api/admin`)
-- `GET /users` - List all users
-- `GET /lawyers` - List lawyers
-- `PUT /lawyers/:id/verify` - Verify lawyer
-- `GET /stats` - System statistics
-
-## 🛡️ Security Features
-
-- JWT-based authentication with HTTP-only cookies
-- Password hashing with bcrypt
-- Rate limiting per IP
-- CORS configuration
-- Helmet security headers
-- Input validation
-- File upload security
-- Role-based access control
-
-### Pre-commit secret scanning
-
-This repo includes:
-- `.pre-commit-config.yaml`
-- `.gitleaks.toml`
-
-Setup once:
-
-```bash
-pip install pre-commit
-pre-commit install
-pre-commit run --all-files
-```
-
-This blocks commits that contain detected secrets.
-
-## 🎯 Key Features Implementation
-
-### AI Query Processing
-```python
-# Vector search with Pinecone
-embedded_query = embed_model.embed_query(question)
-results = index.query(vector=embedded_query, top_k=5)
-
-# LLM processing with Gemini
-chain = get_llm_chain(retriever)
-response = query_chain(chain, question)
-```
-
-### Document Analysis
-- Upload PDF/DOCX documents
-- Extract text and analyze content
-- Identify document type and key points
-- Assess risk level (low/medium/high)
-- Generate suggestions and summary
-
-### Template Management
-- Browse by category
-- Dynamic field filling
-- Download with custom values
-- Admin upload and management
-
-## 📊 Database Schema
-
-See [SYSTEM_DIAGRAMS.md](./SYSTEM_DIAGRAMS.md) for complete ERD and data models.
-
-### Main Collections
-- **Users**: User accounts and profiles
-- **Lawyers**: Lawyer-specific information
-- **Templates**: Legal document templates
-- **Documents**: Uploaded documents and analysis
-- **Chats**: Chat conversations and messages
-- **LegalQueries**: AI query history
-- **Analytics**: System analytics and tracking
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-## 📝 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## 👥 Authors
-
-- Aditya - Initial work
-
-## 🙏 Acknowledgments
-
-- Google Gemini AI for language model
-- Pinecone for vector database
-- LangChain for AI orchestration
-- MongoDB for database
-- React and Express communities
-
-## 📞 Support
-
-For support, email support@juryai.com or join our Slack channel.
-
-## 🚀 Roadmap
-
-- [ ] Real-time collaboration features
-- [ ] Video consultation integration
-- [ ] Payment gateway for consultations
-- [ ] Advanced analytics dashboard
-- [ ] Mobile application
-- [ ] Multi-language support
-- [ ] Document comparison tool
-- [ ] Case law database integration
-
----
-
-**Built with ❤️ for making legal services accessible to everyone**
+- [System diagrams](SYSTEM_DIAGRAMS.md) · [MongoDB architecture](MONGODB_ARCHITECTURE.md) · [Template system](TEMPLATE_SYSTEM_ARCHITECTURE.md)
+- [Authentication guide](AUTHENTICATION_GUIDE.md) · [Secret rotation runbook](SECRET_ROTATION_RUNBOOK.md) · [Security checklist](SECURITY_ROTATION_CHECKLIST.md)
+- [Project book](JURY_AI_Project_Book_Final.md) · [Research paper](JURI_AI_Research_Paper.md) · [Contributors](https://github.com/RajendraMargale22/JURI-AI/graphs/contributors)
