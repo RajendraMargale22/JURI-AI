@@ -3,7 +3,12 @@ from pathlib import Path
 import re
 import numpy as np
 from .features import features, WIDTH
+from .exposure import load_exposure, margin as exposure_margin
 from .interactions import check, finding
+from .employment import screen
+from .context import link_liability, load_context
+from .offer_rules import offer_findings
+from .commercial import commercial_findings
 from . import VERSION
 
 MODEL = Path(__file__).parent / 'model'
@@ -44,11 +49,14 @@ def load_models():
             or bias.shape != (len(classes),) or not 0 < threshold < 1
             or not all(np.isfinite(a).all() for a in (risk, offset, weights, bias))):
         raise ValueError('Invalid bundled model artifacts')
+    load_exposure()
+    load_context()
     return risk, offset, threshold, classes, weights, bias
 
 
 def predict(clauses):
     risk, offset, threshold, classes, weights, bias = load_models()
+    cutoff = load_exposure()[2]
     rows = []
     for ref, text in clauses:
         vector = features(text)
@@ -59,9 +67,13 @@ def predict(clauses):
                 topic = str(classes[scores.argmax()])
         # The annotations are sentence-level. Keep the strongest sentence as evidence.
         best, evidence = 0., ''
+        strongest, excerpt = None, ''
         for sentence in re.split(r'(?<=[.?!])\s+|\n+', text):
             if len(sentence.strip()) < 4:
                 continue
+            score_delta = exposure_margin(sentence) - cutoff
+            if strongest is None or score_delta > strongest:
+                strongest, excerpt = score_delta, sentence.strip()
             vec = features(sentence)
             if not vec:
                 continue
@@ -69,12 +81,20 @@ def predict(clauses):
             score = float(1 / (1 + np.exp(-margin)))
             if score > best:
                 best, evidence = score, sentence.strip()
-        flag = best >= threshold
+        # Keep provenance and signed margin separate. A margin is not a probability.
+        signals = []
+        if best >= threshold:
+            signals.append('online_terms')
+        if strongest is not None and strongest >= 0:
+            signals.append('contract_exposure')
+            evidence = excerpt
         rows.append(dict(reference=ref, topic=topic, clause_text=text, ml_source='ml',
-                         ml_risk_level='medium' if flag else 'low',
-                         ml_confidence=round(best if flag else 1-best, 5),
-                         unfair_score=round(best, 5), evidence=evidence if flag else '',
+                         ml_risk_level='medium' if signals else 'low',
+                         ml_signals=signals, ml_references=[], exposure_margin=strongest,
+                         ml_confidence=None if 'contract_exposure' in signals else round(best if signals else 1-best, 5),
+                         unfair_score=round(best, 5), evidence=evidence if signals else '',
                          indian_risks=[]))
+    link_liability(rows)
     return rows
 
 
@@ -104,25 +124,68 @@ def review(text):
         raise ValueError('Too many clauses. Please split the document.')
     rows = predict(clauses)
     findings = list(check(clauses)) + list(explicit_findings(clauses))
-    findings.sort(key=lambda f: LEVELS.index(f['level']), reverse=True)
+    # Only use explicit, unambiguous numbers as cross-section funding sources.
+    duplicates = {ref.split(' (part ')[0] for ref, _ in clauses if ' (part ' in ref}
+    sources = {}
+    for i, row in enumerate(rows):
+        ref, body = clauses[i]
+        topic, matches = screen(body, ref, clauses[i-1] if i else None, sources)
+        if ref not in duplicates and len(body) <= 500 and re.match(
+                r'^(?:section\s+)?' + re.escape(ref) + r'(?:[.):\-]|\s)', body, re.I):
+            sources[ref] = ' '.join(body.lower().split())
+        if topic:
+            row['topic'] = topic
+        findings.extend(matches)
     by_ref = {r['reference']: r for r in rows}
+    emitted = set()
+    for topic, match in [*commercial_findings(clauses), *offer_findings(clauses)]:
+        identity = (match['kind'], match['references'][-1])
+        if identity in emitted:
+            continue
+        emitted.add(identity)
+        by_ref[match['references'][-1]]['topic'] = topic
+        findings.append(match)
+    for row in rows:
+        refs = row['ml_references']
+        if not refs or any(f['kind'] in ('uncapped', 'liability_context', 'cap_exception')
+                           and f['references'][-1] == row['reference'] for f in findings):
+            continue
+        message = ('The later clause may create an exception to an earlier liability limit.'
+                   if len(refs) > 1 else 'This language may leave some liability outside a cap.')
+        findings.append(finding('liability_context', 'medium', refs, message,
+                                'Compare the scope of the limit and the exception. Check for a separate ceiling.'))
+    # A model highlight on a supporting notice is not a second deadline risk.
+    supports = {ref for f in findings if f['kind'] == 'inaccessible_notice'
+                for ref in f['references'][:-1]}
+    findings.sort(key=lambda f: LEVELS.index(f['level']), reverse=True)
     for row in rows:
         row['final_risk_level'] = row['ml_risk_level']
+        if (row['reference'] in supports and row['ml_signals'] == ['contract_exposure']
+                and re.search(r'\b(?:notice|messages?|communications?)\b', row['evidence'], re.I)
+                and re.search(r'\b(?:received|served|delivered|delivery)\b', row['evidence'], re.I)):
+            row['final_risk_level'] = 'needs_review'
     for f in findings:
         anchor = by_ref[f['references'][-1]]
-        if LEVELS.index(f['level']) > LEVELS.index(anchor['final_risk_level']):
+        if f['kind'] == 'inaccessible_notice':
+            anchor['topic'] = 'Notice and deadlines'
+        if anchor['final_risk_level'] == 'needs_review' or LEVELS.index(f['level']) > LEVELS.index(anchor['final_risk_level']):
             anchor['final_risk_level'] = f['level']
         refs = ', '.join(f['references'])
         anchor['indian_risks'].append(f"{f['level'].title()} Risk: {f['message']} (Sections {refs}). {f['action']}")
     for row in rows:
+        if row['final_risk_level'] == 'low' and row['topic'] == 'Unclassified':
+            row['final_risk_level'] = 'needs_review'
         if row['final_risk_level'] == 'medium' and not row['indian_risks']:
             label = row['topic'] if row['topic'] != 'Unclassified' else 'Terms'
-            row['indian_risks'].append(f"Medium Risk: {label} in section {row['reference']} may resemble potentially unfair online service terms. Check the evidence and surrounding exceptions.")
+            reason = ('resembles clauses with one-sided obligations' if 'contract_exposure' in row['ml_signals']
+                      else 'resembles potentially unfair online service terms')
+            row['indian_risks'].append(f"Medium Risk: The wording in section {row['reference']} ({label}) {reason}. Check the highlighted text and exceptions.")
     high, medium = [sum(r['final_risk_level'] == level for r in rows) for level in ('high', 'medium')]
+    unknown = sum(r['final_risk_level'] == 'needs_review' for r in rows)
     score = min(100, (70 + 10*(high-1) if high else 40 if medium else 0) + min(25, medium*5))
     summary = (f"{findings[0]['message']} " if findings else '') + (
         f'{high} high and {medium} medium review priorities across {len(rows)} sections. '
-        'Experimental screening only. A human should verify the full agreement.')
+        f'Unclassified sections needing review: {unknown}. Experimental screening only. A human should verify the full agreement.')
     return dict(engine=VERSION, summary=summary, risk_score=score,
                 risk_level='high' if high else 'medium' if medium else 'low',
                 findings=findings, clause_results=rows)

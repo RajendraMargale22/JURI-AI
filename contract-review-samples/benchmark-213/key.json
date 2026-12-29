@@ -1,0 +1,124 @@
+{
+  "01-Aster": {
+    "type": "Employment",
+    "labels": {
+      "2": "equity_buyback",
+      "4": "earned_pay_forfeiture"
+    }
+  },
+  "02-Dune": {
+    "type": "Employment",
+    "labels": {
+      "2": "household_data",
+      "4": "equipment_cost"
+    }
+  },
+  "03-Kindlewood": {
+    "type": "Employment",
+    "labels": {
+      "4": "inaccessible_notice",
+      "5": "pay_hold"
+    }
+  },
+  "04-Beryl": {
+    "type": "Employment",
+    "labels": {
+      "2": "broad_ip",
+      "4": "replica_rights"
+    }
+  },
+  "05-Mica": {
+    "type": "Employment",
+    "labels": {
+      "3": "forced_transfer",
+      "4": "training_recovery"
+    }
+  },
+  "06-Spruce": {
+    "type": "Employment",
+    "labels": {
+      "3": "timekeeping",
+      "4": "retroactive_targets"
+    }
+  },
+  "07-Brook": {
+    "type": "Employment",
+    "labels": {}
+  },
+  "08-Amber": {
+    "type": "Employment",
+    "labels": {}
+  },
+  "09-Northbank": {
+    "type": "SaaS",
+    "labels": {
+      "4": "renewal_price",
+      "5": "data_use"
+    }
+  },
+  "10-Baytree": {
+    "type": "SaaS",
+    "labels": {
+      "2": "peak_pricing",
+      "4": "data_loss"
+    }
+  },
+  "11-Teak": {
+    "type": "Lease",
+    "labels": {
+      "2": "entry",
+      "4": "deposit"
+    }
+  },
+  "12-Granite": {
+    "type": "Lease",
+    "labels": {}
+  },
+  "13-Elm": {
+    "type": "Consulting",
+    "labels": {
+      "2": "rejection",
+      "4": "uncapped"
+    }
+  },
+  "14-Sage": {
+    "type": "Consulting",
+    "labels": {
+      "2": "pay_if_paid",
+      "4": "broad_ip"
+    }
+  },
+  "15-Kite": {
+    "type": "NDA",
+    "labels": {
+      "2": "public_secrecy",
+      "4": "penalty"
+    }
+  },
+  "16-Silver": {
+    "type": "NDA",
+    "labels": {}
+  },
+  "17-Tide": {
+    "type": "Supplier",
+    "labels": {
+      "2": "price_change",
+      "4": "transit_risk"
+    }
+  },
+  "18-Ocean": {
+    "type": "Supplier",
+    "labels": {}
+  },
+  "19-Alder": {
+    "type": "Loan",
+    "labels": {
+      "2": "default",
+      "4": "guarantee"
+    }
+  },
+  "20-Mulberry": {
+    "type": "Loan",
+    "labels": {}
+  }
+}

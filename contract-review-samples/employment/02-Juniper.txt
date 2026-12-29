@@ -1,0 +1,8 @@
+Fictional employment offer | Juniper Orchard | Systems engineer | Pune
+
+1. Your start date is 1 April 2027. Annual base pay is INR 1,200,000.
+2. A joining bonus of INR 180,000 will be paid through payroll after tax withholding.
+3. Your normal work week is Monday through Friday.
+4. On termination for any reason within two years you must return the gross joining bonus, including tax already withheld.
+5. Each mandatory refresher course restarts the entire training repayment period, regardless of its cost.
+6. Personal software written outside work remains yours.

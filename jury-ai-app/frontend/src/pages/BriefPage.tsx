@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useWorkspace, BriefItem } from '../contexts/Workspace';
+import { levelLabel } from '../services/contractReviewService';
 
 function question(item:BriefItem) {
   const topic=item.clause.topic === 'Unclassified' ? 'this provision' : item.clause.topic.toLowerCase();
@@ -17,7 +18,7 @@ export default function BriefPage() {
     const content=['Jury AI | Consultation brief','Verify each point against the original agreement.',
       ...items.map(({clause,checked,note},i)=>[
         '',(checked?'[Discussed] ':'[Open] ')+'Section '+clause.reference+' - '+clause.topic,
-        'Review priority - '+clause.final_risk_level,
+        'Review priority - '+levelLabel(clause.final_risk_level),
         ...clause.indian_risks, note.trim() || question(items[i]),
         includeText ? clause.clause_text : ''
       ].join('\n'))].join('\n');
@@ -37,7 +38,7 @@ export default function BriefPage() {
           <Link className="j-button" to="/contract-review">Open contract review <i className="fas fa-arrow-right"/></Link>
         </div>}
         {items.map((item,i)=><article className="j-panel brief-item" key={i}>
-          <div className="j-between"><div className="j-kicker">Section {item.clause.reference} · {item.clause.final_risk_level} priority</div>
+          <div className="j-between"><div className="j-kicker">Section {item.clause.reference} · {levelLabel(item.clause.final_risk_level)}</div>
             <button className="j-link" onClick={()=>setItems(items.filter((_,x)=>i!==x))}>Remove</button></div>
           <h2>{item.clause.topic==='Unclassified'?'Clause for discussion':item.clause.topic}</h2>
           <details><summary>Show original wording</summary><p>{item.clause.clause_text}</p></details>

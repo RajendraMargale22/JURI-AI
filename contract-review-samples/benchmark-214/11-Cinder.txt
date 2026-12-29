@@ -1,0 +1,6 @@
+Fictional SaaS agreement | Cinder
+
+1. Data is available in an open format.
+2. The customer has ninety days to download all files after the service ends.
+3. The provider will delete the remaining copies after successful export.
+4. Users can opt out of renewal online at any time.

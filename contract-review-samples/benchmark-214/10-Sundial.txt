@@ -1,0 +1,6 @@
+Fictional SaaS agreement | Sundial
+
+1. All workspaces renew automatically.
+2. Non-renewal notice must be received 60 days before expiry.
+3. The only cancellation portal opens 15 days before expiry.
+4. Prices are fixed during the initial term.

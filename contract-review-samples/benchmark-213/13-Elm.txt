@@ -1,0 +1,7 @@
+Fictional Consulting agreement | Elm
+
+1. The consultant will prepare a process manual.
+2. The client may reject a delivery at its sole discretion without explaining the defect.
+3. An online meeting is held at the end of each phase.
+4. The consultant assumes uncapped liability for errors made by the client's own staff.
+5. Only the accepted final manual is licensed to the client.

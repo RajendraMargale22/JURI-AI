@@ -140,8 +140,8 @@ Invoke-WebRequest http://localhost:8001/health -UseBasicParsing | Select-Object 
   "success": true,
   "status": "healthy",
   "service": "contract-review-backend",
-  "data": {"status": "healthy", "engine": "2.1.0-pilot"},
-  "version": "2.1.0-pilot"
+  "data": {"status": "healthy", "engine": "2.1.4-pilot"},
+  "version": "2.1.4-pilot"
 }
 ```
 

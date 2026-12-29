@@ -1,5 +1,5 @@
 import React from 'react';
-import { ContractAnalyzeResponse } from '../services/contractReviewService';
+import { ContractAnalyzeResponse, levelLabel } from '../services/contractReviewService';
 import { useWorkspace } from '../contexts/Workspace';
 
 // Highlight the range between the common prefix and suffix in linear time.
@@ -35,7 +35,7 @@ export default function RevisionCheck({report}:{report:ContractAnalyzeResponse})
         <p>Matched by section number. Check renumbered or moved sections manually.</p>
         {changed.map(key=>{
           const a=before.get(key), b=after.get(key);
-          return <details key={key}><summary>§ {key} · {!a ? 'Added' : !b ? 'Removed' : a.final_risk_level+' → '+b.final_risk_level}</summary>
+          return <details key={key}><summary>§ {key} · {!a ? 'Added' : !b ? 'Removed' : levelLabel(a.final_risk_level)+' → '+levelLabel(b.final_risk_level)}</summary>
             <div className="revision-pair">{[a,b].map((row,i)=><div key={i}>
               <strong>{i?'Current draft':'First draft'}</strong>
               <div className="cr-text">{row ? <Changes text={row.clause_text} other={(i?a:b)?.clause_text}/> : 'Section absent'}</div>

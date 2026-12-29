@@ -6,11 +6,11 @@ import { FontAwesomeIcon as Icon } from '@fortawesome/react-fontawesome';
 import { faArrowRight, faArrowUpFromBracket, faCheck, faCircleInfo, faFileLines,
   faLayerGroup, faListCheck, faMagnifyingGlass, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { apiBaseUrl } from '../services/api';
-import { contractReviewService, ContractAnalyzeResponse, RiskLevel } from '../services/contractReviewService';
+import { contractReviewService, ContractAnalyzeResponse, ClauseLevel, levelLabel } from '../services/contractReviewService';
 import './ContractReview.css';
 
 const tabs = ['Overview', 'Findings', 'By topic', 'All clauses'] as const;
-const levels: RiskLevel[] = ['high', 'medium', 'low'];
+const levels: ClauseLevel[] = ['high', 'medium', 'needs_review', 'low'];
 const example = `1. The subscription renews automatically.
 2. Cancellation notice is due 90 days before renewal.
 3. Fee increases are announced 30 days before renewal.
@@ -31,11 +31,12 @@ function ReviewReport({ report }: {report: ContractAnalyzeResponse}) {
     if (reference) document.getElementById('cr-' + reference)?.focus();
   }, [reference, tab]);
   const rows = report.clause_results;
-  const counts = [report.high_risk_clauses, report.medium_risk_clauses, report.low_risk_clauses];
+  const pending = report.needs_review_clauses ?? 0;
+  const counts = [report.high_risk_clauses, report.medium_risk_clauses, pending, report.low_risk_clauses];
   const visible = rows.filter(r => (!filter || r.final_risk_level === filter) &&
     (r.topic + ' ' + r.clause_text).toLowerCase().includes(query.toLowerCase()));
-  const flagged = rows.filter(r => r.final_risk_level !== 'low');
-  const topics = Array.from(new Set(flagged.map(r => r.topic)));
+  const flagged = rows.filter(r => r.final_risk_level === 'high' || r.final_risk_level === 'medium');
+  const topics = Array.from(new Set(rows.map(r => r.topic)));
   function jump(ref: string) {
     search(''); setFilter(''); select('All clauses'); focus(ref);
   }
@@ -43,16 +44,17 @@ function ReviewReport({ report }: {report: ContractAnalyzeResponse}) {
     <div className="cr-overview">
       <div className={'cr-meter ' + report.risk_level}><b>{report.risk_score}</b> / 100</div>
       <div><div className="cr-eyebrow">Screening score</div>
-        <h2 ref={title} tabIndex={-1}>{report.risk_level} priority</h2>
+        <h2 ref={title} tabIndex={-1}>{pending && !report.risky_clauses ? 'Needs review' : report.risk_level + ' priority'}</h2>
         <span>{report.risky_clauses} of {rows.length} sections flagged</span></div>
       <div className="cr-counts">{levels.map((level,i) => <button type="button" key={level}
         onClick={() => {select('All clauses'); setFilter(level); search(''); focus('');}}>
-        <strong className={level}>{counts[i]}</strong>{level}</button>)}</div>
+        <strong className={level}>{counts[i]}</strong>{levelLabel(level)}</button>)}</div>
     </div>
     <RevisionCheck report={report}/>
     <div className="cr-tabs">{tabs.map(t => <button key={t} aria-pressed={tab === t}
       onClick={() => {select(t); focus(''); setFilter(''); search('');}}>{t}</button>)}</div>
     {tab === 'Overview' && <>
+      {pending > 0 && <p>“Needs review” means the topic was unclear. Check these sections manually. They are excluded from the flagged and Low counts.</p>}
       {report.data.findings.map((f, i) => <article className={'cr-finding ' + f.level} key={i}>
         <span className="cr-pill">{f.level} priority</span>
         <h3>{f.message}</h3><p>{f.action}</p>
@@ -76,23 +78,23 @@ function ReviewReport({ report }: {report: ContractAnalyzeResponse}) {
       <select aria-label="Priority" value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="">All priorities</option>{levels.map(l => <option key={l} value={l}>{l}</option>)}
       </select></div>}
-    {tab !== 'Overview' && (tab === 'All clauses' ? !visible.length : !flagged.length) &&
+    {((tab === 'All clauses' && !visible.length) || (tab === 'Findings' && !flagged.length)) &&
       <p>{tab === 'All clauses' ? 'No matching clauses.' : 'No sections were flagged. Verify the complete document.'}</p>}
     {tab !== 'Overview' && (tab === 'By topic' ? topics : ['']).map(topic =>
       <div key={topic}>{topic && <h3>{topic}</h3>}
-        {(tab === 'All clauses' ? visible : flagged).filter(r => !topic || r.topic === topic).map(r =>
+        {(tab === 'Findings' ? flagged : tab === 'By topic' ? rows : visible).filter(r => !topic || r.topic === topic).map(r =>
           <article key={r.reference} id={'cr-' + r.reference} tabIndex={-1} className="cr-row">
-            <div><span className={'cr-pill ' + r.final_risk_level}>{r.final_risk_level}</span>
+            <div><span className={'cr-pill ' + r.final_risk_level}>{levelLabel(r.final_risk_level)}</span>
               <b>§ {r.reference}</b> · {r.topic}</div>
             {r.indian_risks.map((note,i) => <p key={i}>{note}</p>)}
-            {r.evidence && <blockquote>Potentially unfair term · “{r.evidence}”</blockquote>}
+            {r.evidence && <blockquote>{r.ml_signals?.includes('liability_context') ? 'Liability model' : r.ml_signals?.includes('contract_exposure') ? 'Contract model' : 'Online terms model'} · “{r.evidence}”</blockquote>}
             {tab === 'All clauses' ? <p className="cr-text">{r.clause_text}</p> :
               <button className="cr-link" onClick={() => jump(r.reference)}>Read clause <Icon icon={faArrowRight}/></button>}
             <div className="brief-pin">{includes(r) ? <Link to="/brief">View in my brief</Link> :
               <button className="cr-link" onClick={()=>add(r)}><i className="far fa-bookmark"/> Add to brief</button>}</div>
           </article>)}</div>)}
-    <div className="cr-note"><Icon icon={faCircleInfo}/> Jury AI {report.data.engine} · The model screens for potentially unfair online terms.
-      Rules also check for conflicts and unusual obligations. Scores indicate review priority. Verify the full agreement.</div>
+    <div className="cr-note"><Icon icon={faCircleInfo}/> Jury AI {report.data.engine} · Experimental models screen for one-sided obligations and potentially unfair online terms.
+      Rules also check for conflicts, training repayment and broad IP claims. Scores reflect detected risks only. Verify the full agreement.</div>
   </section>;
 }
 

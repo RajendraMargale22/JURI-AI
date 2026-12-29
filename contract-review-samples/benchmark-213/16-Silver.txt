@@ -1,0 +1,7 @@
+Fictional NDA agreement | Silver
+
+1. The parties will exchange product specifications for evaluation.
+2. The recipient will limit disclosure to the project team.
+3. Information independently developed by the recipient is excluded.
+4. A recipient may comply with binding disclosure orders.
+5. The duty of confidentiality expires after two years.

@@ -11,6 +11,8 @@ Version: 3.0 — All document types, party-name agnostic.
 import re
 from typing import Callable, List, Optional
 
+from jury_v2.employment import LIMITED_IP
+
 
 # ═══════════════════════════════════════════════════════════════
 # SECTION 1 — KEYWORD BANKS
@@ -239,22 +241,18 @@ def _weak_party_in(text: str) -> bool:
 # ═══════════════════════════════════════════════════════════════
 
 def check_non_compete(clause_text: str) -> Optional[str]:
-    keywords = [
-        "non-compete", "non compete", "noncompete",
-        "restraint of trade", "restrict",
-        "cannot join competitor", "shall not engage",
-        "shall not be employed", "post-employment restriction",
-        "following cessation of employment",
-        "after termination", "after resignation",
-        "after leaving", "after the end of employment",
-        "competing business", "competing entity",
-        "competitor", "rival company",
-        "within the territory of india", "within india",
-        "within a radius", "km radius",
-        "section 27", "sec. 27",
-    ]
-    if _contains_any(clause_text, keywords):
-        return "High Risk: Potentially void under Sec. 27, Indian Contract Act"
+    # Time and location phrases alone do not restrict competition.
+    for sentence in re.split(r"(?<=[.!?])\s+", clause_text.lower()):
+        if re.search(r"\b(?:no|without|not subject to|does not impose) (?:a |any )?"
+                     r"(?:non[ -]?compete|restraint of trade)|\b(?:free to|may|can) (?:join|work for|compete)\b",
+                     sentence):
+            continue
+        explicit = re.search(r"\b(?:non[ -]?compete|restraint of trade|non[ -]?competition)\b", sentence)
+        restriction = re.search(r"\b(?:cannot|shall not|must not|may not|not permitted|"
+                                r"prohibited|restricted|barred|agrees? not to|undertakes? not to)\b", sentence)
+        activity = re.search(r"\b(?:competitors?|competing|compete|rival|similar business)\b", sentence)
+        if explicit or (restriction and activity):
+            return "High Risk: Possible restriction on competing work. Check activities, duration and scope."
     return None
 
 
@@ -690,7 +688,8 @@ def check_ip_clauses(clause_text: str) -> Optional[str]:
     ]):
         return "High Risk: Irrevocable goodwill assignment with zero compensation"
 
-    if "whether or not during working hours" in text_lower:
+    unrestricted = [s for s in re.split(r"(?<=[.!?])\s+", text_lower) if not LIMITED_IP.search(s)]
+    if any("whether or not during working hours" in s for s in unrestricted):
         return "High Risk: IP claim extends to work done outside working hours — overbroad"
 
     sole_phrases = [
@@ -700,7 +699,7 @@ def check_ip_clauses(clause_text: str) -> Optional[str]:
         "sole and exclusive property of the franchisor",
         "sole and exclusive property of the licensor",
     ]
-    if any(p in text_lower for p in sole_phrases):
+    if any(p in s for p in sole_phrases for s in unrestricted):
         return "High Risk: IP ownership is heavily one-sided in favour of stronger party"
 
     if "irrevocably assigns" in text_lower and \
@@ -1453,7 +1452,7 @@ def compute_final_risk_score(
     total = len(clauses)
     high = sum(1 for c in clauses if (c.get("final_risk") or c.get("final_risk_level")) == "high")
     medium = sum(1 for c in clauses if (c.get("final_risk") or c.get("final_risk_level")) == "medium")
-    low = total - high - medium
+    low = sum(1 for c in clauses if (c.get("final_risk") or c.get("final_risk_level")) == "low")
 
     missing_clauses = max(0, int(missing_clauses or 0))
     required_clauses = max(0, int(required_clauses or 0))

@@ -1,0 +1,6 @@
+Fictional Supplier agreement | Quartzline
+
+1. Neither party's total liability under this agreement shall exceed the purchase price.
+2. The foregoing limitations shall not apply to liability arising from confidentiality violations.
+3. Orders are made by email.
+4. The supplier is responsible for any deterioration after the buyer takes delivery even if caused by the buyer.

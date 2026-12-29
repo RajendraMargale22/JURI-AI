@@ -1,0 +1,13 @@
+{
+  "training_rows": 456,
+  "positives": 145,
+  "method": "LinearSVC, grouped five-fold threshold selection",
+  "labels": "synthetic contrasts, not expert reviewed",
+  "threshold": 0.16134193344647918,
+  "development_confusion_tn_fp_fn_tp": [
+    303,
+    8,
+    85,
+    60
+  ]
+}

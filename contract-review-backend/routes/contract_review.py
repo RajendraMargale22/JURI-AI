@@ -32,7 +32,7 @@ def _build_summary(clauses_analyzed: int, risky_clauses: int, clause_results: li
                 notes.append(note)
     unique_notes = sorted(dict.fromkeys(notes), key=lambda n: not n.lower().startswith("high risk"))[:4]
 
-    finding_text = "; ".join(unique_notes) if unique_notes else "No major clause-level legal red flags detected"
+    finding_text = "; ".join(unique_notes) if unique_notes else "No specific risk triggers matched"
     return (
         f"Analyzed {clauses_analyzed} clauses: {high} high-risk and {medium} medium-risk clauses. "
         f"Risky clauses identified: {risky_clauses}. Top findings: {finding_text}."
@@ -47,31 +47,34 @@ def _run_v2(text: str, request_id: Optional[str]):
     rows = report["clause_results"]
     structural = analyze_contract_native(text)
     found, missing = structural["key_clauses_found"], structural["missing_clauses"]
+    if any(row["topic"] == "IP ownership" for row in rows):
+        found.append("IP ownership")
     if "Parties" in missing and re.search(r"\bparties (?:and term|to this)\b", text, re.I):
         missing.remove("Parties")
         found.append("Parties")
     # Preserve the service's existing domain checks in addition to offline V2.
     for row in rows:
         notes = apply_indian_rules(row["clause_text"], text)
-        row["indian_risks"].extend(notes)
+        # Generic reminders must not contradict an unresolved or flagged section.
+        row["indian_risks"].extend(note.replace("Low Risk: ", "Check: ", 1) for note in notes)
         if any(n.lower().startswith("high risk") for n in notes):
             row["final_risk_level"] = "high"
-        elif row["final_risk_level"] == "low" and any(n.lower().startswith("medium risk") for n in notes):
+        elif row["final_risk_level"] in ("low", "needs_review") and any(n.lower().startswith("medium risk") for n in notes):
             row["final_risk_level"] = "medium"
-    agg = compute_final_risk_score(rows, missing_clauses=len(missing), required_clauses=len(found)+len(missing))
+    # Missing boilerplate is a coverage question, independent of observed risk.
+    agg = compute_final_risk_score(rows)
+    unknown = sum(row["final_risk_level"] == "needs_review" for row in rows)
     count = agg["medium"] + agg["high"]
-    score = agg["score"]
-    if not agg["high"]:
-        # Missing boilerplate or model-only flags cannot justify high priority.
-        score = min(69, score)
-        if len(missing) >= 3 or report["findings"]:
-            score = max(40, score)
-    elif agg["verdict"] == "high" or any(f["level"] == "high" for f in report["findings"]):
-        score = max(70, score)
-    else:
-        score = max(40, score)
+    # Keep the document band consistent with the strongest observed section.
+    score = 0
+    if agg["high"]:
+        score = max(70, agg["score"])
+    elif agg["medium"]:
+        score = min(69, max(40, agg["score"]))
     verdict = "high" if score >= 70 else "medium" if score >= 40 else "low"
     summary = _build_summary(len(rows), count, rows, "")
+    if unknown:
+        summary += f" Unclassified sections needing manual review: {unknown}."
     if not count and missing:
         summary += f" Check missing context for {', '.join(missing)}."
     actions = [f["action"] for f in report["findings"]]
@@ -81,7 +84,7 @@ def _run_v2(text: str, request_id: Optional[str]):
     actions.extend(note for row in rows for note in row["indian_risks"])
     return AnalyzeContractResponse(
         requestId=request_id, high_risk_clauses=agg["high"], medium_risk_clauses=agg["medium"],
-        low_risk_clauses=agg["low"],
+        low_risk_clauses=agg["low"], needs_review_clauses=unknown,
         data={"source": "ml", "engine": report["engine"], "findings": report["findings"]},
         summary=summary + " Experimental screening only. Verify the full agreement.",
         source="ml", document_type=structural["document_type"], risk_level=verdict, risk_score=score,

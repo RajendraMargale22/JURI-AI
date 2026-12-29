@@ -11,7 +11,10 @@ DEST = ROOT.parent / 'dist'
 PARTNER = ROOT / 'partner'
 SAMPLES = ROOT.parent / 'contract-review-samples'
 RUNTIME = (
-    '__init__.py', '__main__.py', 'features.py', 'inference.py', 'interactions.py',
+    '__init__.py', '__main__.py', 'features.py', 'inference.py', 'interactions.py', 'employment.py', 'offer_rules.py',
+    'exposure.py', 'context.py', 'commercial.py',
+    'model/context.json', 'model/context.npz',
+    'model/exposure.json', 'model/exposure.npz',
     'model/unfair.json', 'model/unfair.npz',
     'model/topics.json', 'model/topics.npz',
 )

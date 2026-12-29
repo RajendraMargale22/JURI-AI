@@ -1,0 +1,62 @@
+{
+  "01-Citron": {
+    "type": "Employment",
+    "labels": {
+      "2": "timekeeping",
+      "4": "equipment_cost"
+    }
+  },
+  "02-Brass": {
+    "type": "Employment",
+    "labels": {
+      "3": "forced_transfer",
+      "4": "earned_pay_forfeiture"
+    }
+  },
+  "03-Oxbow": {
+    "type": "Employment",
+    "labels": {
+      "2": "training_recovery",
+      "4": "broad_ip"
+    }
+  },
+  "04-Saffron": {
+    "type": "Employment",
+    "labels": {}
+  },
+  "05-Hanover": {
+    "type": "Subscription",
+    "labels": {
+      "3": "data_loss",
+      "4": "price_change"
+    }
+  },
+  "06-Rye": {
+    "type": "Distribution",
+    "labels": {
+      "3": "payment_dependency",
+      "4": "return_shift"
+    }
+  },
+  "07-Verge": {
+    "type": "Manufacturing",
+    "labels": {
+      "3": "cap_exception"
+    }
+  },
+  "08-Shale": {
+    "type": "Credit",
+    "labels": {
+      "2": "subjective_default",
+      "4": "confiscation"
+    }
+  },
+  "09-Cove": {
+    "type": "Hosting",
+    "labels": {}
+  },
+  "10-Bracken": {
+    "type": "Design",
+    "labels": {}
+  }
+}

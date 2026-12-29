@@ -1,0 +1,34 @@
+{
+  "30-Finch": {
+    "rolling_bond": [
+      3
+    ],
+    "equity_buyback": [
+      4
+    ]
+  },
+  "31-Tamarind": {
+    "replica_rights": [
+      2
+    ],
+    "personal_wipe": [
+      3
+    ],
+    "household_data": [
+      4
+    ]
+  },
+  "32-River": {
+    "retroactive_targets": [
+      2
+    ],
+    "inaccessible_notice": [
+      3,
+      4
+    ],
+    "pay_hold": [
+      5
+    ]
+  },
+  "33-Ash": {}
+}

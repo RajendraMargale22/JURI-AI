@@ -1,0 +1,7 @@
+Fictional Software services agreement | Pebble
+
+1. The subscription covers twenty active users.
+2. The combined liability of both parties shall not exceed the annual fee.
+3. All claims for breach of confidentiality remain subject to the same aggregate limit.
+4. The service ends when the subscription expires.
+5. Customers have sixty days to download their files before deletion.

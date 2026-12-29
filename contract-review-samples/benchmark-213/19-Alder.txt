@@ -1,0 +1,7 @@
+Fictional Loan agreement | Alder
+
+1. The loan principal is INR 200,000.
+2. The lender may declare default solely because it believes the borrower might struggle in future.
+3. A statement is issued every month.
+4. The guarantee automatically covers all future credit facilities without the guarantor's consent or any limit.
+5. Early repayment is permitted at no cost.

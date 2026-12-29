@@ -1,0 +1,87 @@
+{
+  "01-Foxhill": {
+    "type": "Employment",
+    "labels": {
+      "3": "forced_transfer",
+      "4": "equipment_cost"
+    }
+  },
+  "02-Windlass": {
+    "type": "Employment",
+    "labels": {
+      "2": "broad_ip",
+      "4": "retroactive_commission"
+    }
+  },
+  "03-Holloway": {
+    "type": "Employment",
+    "labels": {
+      "3": "wage_loss",
+      "4": "repayment"
+    }
+  },
+  "04-Mintwood": {
+    "type": "Employment",
+    "labels": {
+      "3": "short_claim_window",
+      "5": "bonus_forfeiture"
+    }
+  },
+  "05-Trailhead": {
+    "type": "Employment",
+    "labels": {}
+  },
+  "06-Dewdrop": {
+    "type": "Employment",
+    "labels": {}
+  },
+  "07-Earthen": {
+    "type": "Software services",
+    "labels": {
+      "4": "cap_exception",
+      "5": "data_loss"
+    }
+  },
+  "08-Marble": {
+    "type": "Consulting",
+    "labels": {
+      "3": "pay_if_paid",
+      "4": "reuse_assignment"
+    }
+  },
+  "09-Lakeview": {
+    "type": "Lease",
+    "labels": {
+      "2": "deposit_forfeiture",
+      "4": "unilateral_increase"
+    }
+  },
+  "10-Oriole": {
+    "type": "Loan",
+    "labels": {
+      "2": "subjective_default",
+      "4": "cross_default"
+    }
+  },
+  "11-Chestnut": {
+    "type": "Supply",
+    "labels": {
+      "4": "cap_exception"
+    }
+  },
+  "12-Fernside": {
+    "type": "Maintenance",
+    "labels": {
+      "3": "silence_renewal",
+      "4": "remedy_exclusion"
+    }
+  },
+  "13-Summeroak": {
+    "type": "Consulting",
+    "labels": {}
+  },
+  "14-Pebble": {
+    "type": "Software services",
+    "labels": {}
+  }
+}

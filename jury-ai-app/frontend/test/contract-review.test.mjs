@@ -96,6 +96,16 @@ test('screen an agreement through the authenticated API and review evidence', {
   await page.locator('.cr-search input').fill('renewal');
   assert.ok(await page.locator('.cr-row').count());
   await page.getByRole('button',{name:'Clear',exact:true}).click();
+  await page.locator('#cr-input').fill('1. Your role is analyst.\n2. The company owns all inventions on your own time, even if unrelated to your duties.\n3. If you resign within 30 months you must repay all training costs.');
+  await analyze();
+  await page.getByText(/2 of 3 sections flagged/).waitFor();
+  assert.match(await page.locator('.cr-coverage').innerText(), /IP ownership/i);
+  await page.locator('.cr-counts').getByRole('button',{name:/needs review/i}).click();
+  assert.equal(await page.locator('.cr-row').count(),1);
+  assert.match(await page.locator('.cr-row').innerText(), /Your role is analyst/);
+  await page.locator('.cr-tabs').getByText('Findings').click();
+  assert.equal(await page.locator('.cr-row').count(),2);
+  await page.getByRole('button',{name:'Clear',exact:true}).click();
   await page.locator('input[type=file]').setInputFiles('../../contract-review-samples/Archive-A.txt');
   await analyze();
   await page.getByText(/76,800/).first().waitFor();

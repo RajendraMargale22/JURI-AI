@@ -1,0 +1,7 @@
+Fictional SaaS agreement | Baytree
+
+1. The subscription includes three workspaces.
+2. A single minute above the storage allowance moves all accounts to the highest tariff for the rest of the year.
+3. The user can view a daily usage graph.
+4. All customer files are permanently erased when the subscription expires, with no export period.
+5. Support requests can be submitted by email.
